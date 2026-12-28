@@ -1,138 +1,43 @@
 # ROADMAP — Suq
 
-Prioritized backlog. The daily run takes the **top open item**. Priority: **P0** = broken/insecure/rule
-violation, **P1** = real user or demo impact, **P2** = quality/UX/perf, **P3** = new feature / nice to have.
-Effort: **S** < 2h, **M** half a day, **L** a day or more (split L items into smaller PRs).
-
-When an item merges, move it to **Done** with its PR link and release tag. When fewer than 5 items are open,
-REPLAN (see the engineering handbook §6).
-
-Built from the Phase 0 audit on 2026-10-14 (full read of the codebase, docs, `npm audit`, a production build,
-and the unit test suite).
+Open work first, everything finished under **Done**. Priority: **P0** = broken/insecure/rule violation, **P1** = real
+user or demo impact, **P2** = quality/UX/perf, **P3** = new feature / nice to have.
 
 ## Open
 
-Next run: build the **M-next** milestone below first, skipping anything marked WAITING or "after the pending
-migrations", then the numbered items (P1 before P2).
+### 13. [P1 · M] The owner's phone shows which shop it is looking at, and the drawer counts
+The database side is written and tested in `supabase/migrations/20261228000000_settings_closes_cost.sql` (shop name and
+contacts, drawer counts, cost of each sold line; other shops and anonymous visitors kept out). Three migrations wait to
+be applied to the hosted database, in filename order. The till must not push any of it before that: one unknown table
+makes the server refuse the whole batch, and sales would stop syncing. Then, in this order:
+- [ ] Apply `20261016000000_received_at`, `20261020000000_products_last_write_wins`, `20261228000000_settings_closes_cost`,
+      and check that pull switches over to `received_at`
+- [ ] Sync `shop_settings`, newest edit wins; `printer_width` stays on each till
+- [ ] Sync `cash_closes`, append-only
+- [ ] Stop removing `cost_snapshot` in `forWire()` (`lib/sync/push.ts`), and let pull keep it
+- [ ] Owner dashboard: shop name, today's totals per till, latest drawer counts
 
-### M-next: Earn the owner dashboard
-The multi-till owner view is what a paying shop owner looks at every day. This milestone makes it worth paying for.
-- [ ] The two pending Supabase migrations are applied (owner action, see the decision log); verify the pull
-      watermark switches over to `received_at`
-- [ ] Item 13 step 1: `shop_settings` replication (migration + last-write-wins sync + test)
-- [ ] Item 13 step 2: `cash_closes` replication (append-only + RLS + test)
-- [ ] Item 13 step 3: `sale_items.cost_snapshot` column; stop stripping it in `forWire()`
-- [ ] Owner dashboard: shop name + today's totals per till from the replica
-- [x] Item 51: supabase-js patch bump, with the release notes read (2026-11-12)
-- [x] Decision memo: where Suq ends and the Galmee vertical tills begin (one page, for the owner; 2026-11-12, waiting for the decision)
-- [ ] If item 12 is approved: `BarcodeDetector` spike behind feature detection
+### 33. [P3 · L] Credit (ዱቤ) customer ledger — not approved
+`credit` is a payment method but records no customer. `docs/RULES.md` lists customer credit accounts as out of scope.
+
+### 42. [P3 · S] TypeScript 7 and ESLint 10 — blocked by other packages
+`typescript@7` has no classic compiler API and typescript-eslint allows only `<6.1.0`; eslint-plugin-react, -import and
+-jsx-a11y stop at ESLint 9. Retry when they move. Next 16 is done.
 
 ### Later
-Credit ledger (33) · camera scanning rollout + fallback · ~~product list CSV~~ (done 2026-11-23, item 52) · ~~end-of-day summary share~~ (done) · ~~price-change audit view~~ (done 2026-11-18, per product and per Reports period) ·
-multi-shop onboarding · Next 16 major (last of item 42).
-
-### 12. [P3 · M] Optional camera barcode scanning — WAITING FOR ALPHA (see the decision log)
-`docs/RULES.md` says "no camera scanning in v1 and no scanner library", and this item was written by a run, not
-approved by alpha. Not started until alpha decides. If yes: prefer the browser's built-in `BarcodeDetector`
-(Chrome on Android has it, no dependency), with @zxing/browser only as an optional fallback.
-
-Many shops have no USB scanner. Add a camera scan button on the sale screen and product form, lazily loaded
-(dynamic import, so it never weighs on the till's first load), behind feature detection. Works offline.
-(Note: `docs/RULES.md` lists camera scanning as not in v1; this item is the explicit decision to add it as
-optional. MIT-licensed, Apache-2.0 for zxing core.)
-
-### 13. [P3 · M] Replicate shop settings so the owner dashboard shows the shop name — after the pending migrations are applied
-Do not ship before the Supabase migrations in the decision log are applied: tills would push to a table that does not
-exist in production yet, every push of it would fail and the sync pill would go to "blocked". Replicate `cash_closes`
-(item 30, local only today) in the same step: append-only table, RLS like `sales`.
-`shop_settings` is local-only; the owner view on a second device cannot show which shop it is looking at.
-Additive migration (new table, RLS like the others) + LWW sync like `products`. Migration file + test.
-Same step: an additive nullable `sale_items.cost_snapshot integer` column, then stop stripping it in
-`lib/sync/push.ts` `forWire()` (item 27 keeps it on the till until the column exists).
-
-## Replan 2026-10-22 (audit: sync/db/pages, RLS, i18n, perf, tests, features)
-RLS is on for every table, append-only tables allow only SELECT/INSERT, no XSS sinks, and the only writes outside
-`localWrite()` are the sanctioned `lib/sync/apply.ts` and the dev-only demo seed. Items below are ordered by priority.
-
-### 33. [P3 · L] Credit (ዱቤ) customer ledger — WAITING FOR ALPHA
-`credit` is already a payment method but records no customer. `docs/RULES.md` lists customer credit accounts as out
-of scope for v1, so this needs alpha's decision (see the decision log).
-
-## Replan 2026-10-29 (6 open, 4 of them waiting on alpha or the migrations)
-Short audit: `npm audit` (dev included) is clean after PR #49, there are no TODO/FIXME markers, and `npm outdated`
-shows patch/minor updates within the current majors. The lock state and the remaining gaps logged by earlier items
-were read again.
-
-## Replan 2026-10-31 (5 open, 4 of them blocked; short audit)
-`npm audit` (dev included) now shows moderate advisories in build/lint tooling only; `npm audit --omit=dev` gate is
-clean. `npm outdated` shows only majors: next 16, eslint 10, typescript 7, vitest 5, eslint-config-next 16.
-
-### 42. [P3 · L] Major upgrades, one PR each: ~~vitest 5~~ (done), ~~typescript 6~~ (done), Next 16; typescript 7 and eslint 10 BLOCKED upstream
-Read each changelog first; Next 16 is last and largest (Serwist compatibility, App Router changes). Stop and log if
-any needs code changes beyond an S.
-- **typescript 7 — blocked.** `typescript@7.0.2` has no classic JS compiler API (it exports only a version and
-  `unstable/*`). Next's build type check and typescript-eslint need it, and typescript-eslint 8.72 allows only
-  `<6.1.0`. Run 22 moved to 6.0.3 (the bridge release) instead. Retry when typescript-eslint and Next support 7.
-- **eslint 10 — blocked.** eslint-config-next 15 allows eslint ≤9, and eslint-plugin-react 7.37, eslint-plugin-import
-  2.32 and eslint-plugin-jsx-a11y 6.10 (latest, also used by eslint-config-next 16) all stop at ^9. Forcing it would
-  need `--legacy-peer-deps`. Retry when those plugins list ^10.
-- **Next 16** — the only part that can be done now. Large: split it.
-
-## Replan 2026-11-03 (run 22: 4 open, 3 of them waiting on alpha; short audit)
-`npm audit --omit=dev` is clean; dev has the same moderate build-tooling advisories as item 41. `npm outdated` shows
-patch/minor updates (item 45) and the blocked majors above. No TODO/FIXME markers. Today's CI showed the build
-fetching Google Fonts over the network: one of two runs on the same commit failed in `next/font`.
-
-### 48. [P2 · S] Watch @serwist/next for a release on glob ≥ 14.0.2 — DONE 2026-11-18
-Done: @serwist/next and serwist 9.5.15 depend on glob 14.0.6; `npm audit --omit=dev` now reports 0 advisories.
-Precache build and the offline e2e specs pass.
-
-Added 2026-11-04. `npm audit --omit=dev` reports 5 moderate advisories (GHSA-3g3m-2fjr-6pw4 in `glob` 13.0.6,
-GHSA-g3hv-75wg-m249 in `minimatch` 10.2.6). They come only through `@serwist/next` 9.5.13 → `@serwist/build`, which
-use them at build time to list files for the precache. The till does not ship them. The CI gate (`--audit-level=high`)
-passes. npm's only automatic fix is a downgrade to @serwist/next 8, which is not acceptable. Check `npm view
-@serwist/next version` each replan, and bump once a release depends on fixed versions. An `overrides` entry is the
-fallback, if the precache build and the offline e2e still pass with it.
-
-## Replan 2026-11-05 (run 24: 5 open, 4 of them blocked; short audit)
-`npm audit --omit=dev` shows the same 5 moderate Serwist advisories as item 48 (`@serwist/next` still 9.5.13).
-typescript-eslint still allows only TypeScript `<6.1.0`, and eslint-plugin-react still stops at eslint ^9. No TODO/FIXME
-markers. Two findings came from building item 46.
-
-## Replan 2026-11-23 (run 28: 2 unblocked items left; short audit)
-`npm audit --omit=dev` reports 0 advisories. `npm outdated` shows patch/minor updates within the current majors, two
-test-only majors (@testing-library/jest-dom 8, jsdom 31) and the blocked majors of item 42. No TODO/FIXME markers.
-Product import exists only in first-run setup, and the till has no stock value figure anywhere.
-
-### 52. [P2 · S] Product list with on-hand stock as CSV — DONE 2026-11-23
-Settings → Backup: "Download products and stock (CSV)". Same columns as the setup import (on-hand written as
-`opening_qty`, negatives as 0, archived/deleted left out), so it is also a count sheet and a way to move the catalogue
-to a second till. The import now skips a byte-order mark and undoes the export's formula guard. Unit + e2e tests.
-
-### 53. [P2 · S] Patch/minor dependency updates within the current majors — DONE 2026-11-23 (except Playwright)
-Done: everything below except @playwright/test, which moves to its own step with the CI browser revision check.
-supabase-js 2.119.2, vitest 5.1.1, @vitejs/plugin-react 6.3.0, tailwindcss + @tailwindcss/postcss 4.3.5,
-fake-indexeddb 6.2.8, @electric-sql/pglite 0.5.17, @playwright/test 1.65.1 (check the browser revision CI installs).
-Read each release note; lockfile via npm@11.
-
-### 54. [P2 · S] Import more products after setup
-The CSV import is only offered on first run. Offer it on the Products screen too: new rows are added with their
-opening stock as a `purchase` movement, rows whose barcode already exists are reported and skipped (never overwrite
-prices or stock silently). Reuse `parseProductCsv` and the setup error messages. Unit + e2e test.
-
-### 55. [P3 · S] Stock value in Reports — DONE 2026-11-23
-Done: "Stock value" section above Low stock (at cost, at selling price, note when products have no cost). Unit + e2e.
-On-hand × cost price and on-hand × sell price across active products, from the movements (never a stored quantity),
-shown under the Reports totals with the count of products that have no cost price. Integer cents throughout.
-
-### 56. [P2 · S] Test-only majors: @testing-library/jest-dom 8, jsdom 31
-Read the changelogs, bump one at a time, keep the unit suite green.
-
-### 57. [P3 · M] Next 16, step 1 of item 42
-Read the Next 16 upgrade guide; confirm @serwist/next and eslint-config-next 16 support (eslint-config-next 16 with
-eslint 9); write the steps here, then upgrade in a separate change.
+Camera scanning on browsers without `BarcodeDetector` (iPhone, Firefox) · multi-shop onboarding.
 
 ## Done
+
+- **Database side of item 13 written** — not applied to the hosted database yet. Four tests on a real Postgres engine.
+- **Next.js 16 (items 42 and 57)** — built with webpack, because Serwist makes the service worker as a webpack plugin.
+  Native flat ESLint config. The offline launch, sync and accessibility specs pass.
+- **Camera barcode scanning (item 12)** — a camera button on the sale screen and in the product form, only where the
+  browser has `BarcodeDetector` (Chrome on Android). No library, works offline. `docs/RULES.md` updated. Unit + e2e.
+- **Import products after setup (item 54)** — Products → Import: opening stock goes in as a `purchase` movement, and
+  rows whose barcode is already on the till are listed and skipped. Unit + e2e.
+- **Test-only majors (item 56)** — jest-dom 8, jsdom 31.
+- **Glob advisories (item 48), product list CSV (52), patch updates (53), stock value in Reports (55)** — November.
 
 - **Share the sales summary** — Reports has a "Share summary" button under the totals. It sends the period's net
   sales (with the change against the previous period), transactions, average basket, gross profit, the three best

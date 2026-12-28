@@ -19,6 +19,7 @@ const MIGRATIONS = readdirSync(DIR)
   .sort();
 
 const RECEIVED_AT = '20261016000000_received_at.sql';
+const SETTINGS_CLOSES_COST = '20261228000000_settings_closes_cost.sql';
 const LAST_WRITE_WINS = '20261020000000_products_last_write_wins.sql';
 
 const SHOP = '00000000-0000-4000-8000-0000000000a1';
@@ -100,7 +101,7 @@ interface Stamped {
 // Each test boots its own Postgres (~2s); generous under a parallel full run.
 describe('received_at migration', { timeout: 30_000 }, () => {
   it('applies cleanly after every earlier migration', async () => {
-    const db = await database();
+    const db = await database(SETTINGS_CLOSES_COST);
     const columns = await db.query<{ table_name: string }>(`
       select table_name from information_schema.columns
       where table_schema = 'public' and column_name = 'received_at' and is_nullable = 'NO'
@@ -256,5 +257,94 @@ describe('products last-write-wins migration', { timeout: 30_000 }, () => {
     await db.exec(readFileSync(join(DIR, LAST_WRITE_WINS), 'utf8'));
 
     expect(Number((await product(db)).sell_price)).toBe(3500);
+  });
+});
+
+describe('settings, cash closes and cost snapshot migration', { timeout: 30_000 }, () => {
+  const OTHER_SHOP = '00000000-0000-4000-8000-0000000000a2';
+  const closeId = '00000000-0000-4000-8000-00000000d001';
+
+  function settingsSql(name: string, updatedAt: string, shop = SHOP): string {
+    return `insert into public.shop_settings (shop_id, shop_name, shop_name_am, updated_at)
+      values ('${shop}', '${name}', 'ሱቅ', '${updatedAt}')
+      on conflict (shop_id) do update set shop_name = excluded.shop_name, updated_at = excluded.updated_at`;
+  }
+
+  function closeSql(counted: number, shop = SHOP): string {
+    return `insert into public.cash_closes
+      (id, shop_id, device_id, period_from, period_to, opening_float, cash_sales, expected, counted, variance,
+       cashier_name, created_at)
+      values ('${closeId}', '${shop}', '00000000-0000-4000-8000-0000000000d1', '2026-12-27T21:00:00Z',
+              '2026-12-28T21:00:00Z', 50000, 120000, 170000, ${counted}, ${counted - 170000}, 'Abebe',
+              '2026-12-28T18:00:00Z')
+      on conflict (id) do nothing`;
+  }
+
+  async function shopName(db: PGlite): Promise<string> {
+    const [row] = await asMember<{ shop_name: string }>(db, 'select shop_name from public.shop_settings');
+    return row!.shop_name;
+  }
+
+  it('keeps the newest shop settings, whichever order the edits arrive in', async () => {
+    const db = await database();
+    await asMember(db, settingsSql('Selam', '2026-12-28T08:00:00Z'));
+    await asMember(db, settingsSql('Selam Market', '2026-12-28T10:00:00Z'));
+    await asMember(db, settingsSql('Late offline edit', '2026-12-28T09:00:00Z'));
+
+    expect(await shopName(db)).toBe('Selam Market');
+  });
+
+  it('stores a drawer count once and never lets it be changed', async () => {
+    const db = await database();
+    await asMember(db, closeSql(168000));
+    await asMember(db, closeSql(170000)); // the same id again: a retried push
+
+    const rows = await asMember<{ counted: string; variance: string }>(
+      db,
+      'select counted, variance from public.cash_closes',
+    );
+    expect(rows.map((row) => [Number(row.counted), Number(row.variance)])).toEqual([[168000, -2000]]);
+
+    await expect(asMember(db, 'update public.cash_closes set counted = 170000')).rejects.toThrow(/permission denied/);
+    await expect(asMember(db, 'delete from public.cash_closes')).rejects.toThrow(/permission denied/);
+    await expect(asMember(db, 'delete from public.shop_settings')).rejects.toThrow(/permission denied/);
+  });
+
+  it('keeps one shop out of another, and anonymous visitors out of both', async () => {
+    const db = await database();
+    await db.exec(`insert into public.shops (id) values ('${OTHER_SHOP}');`);
+    await db.exec(settingsSql('Not yours', '2026-12-28T08:00:00Z', OTHER_SHOP));
+    await db.exec(closeSql(170000, OTHER_SHOP));
+
+    expect(await asMember(db, 'select * from public.shop_settings')).toEqual([]);
+    expect(await asMember(db, 'select * from public.cash_closes')).toEqual([]);
+    await expect(asMember(db, closeSql(1, OTHER_SHOP).replace(closeId, SHOP))).rejects.toThrow(/row-level security/);
+    await expect(asMember(db, settingsSql('Mine now', '2026-12-28T12:00:00Z', OTHER_SHOP))).rejects.toThrow(
+      /row-level security/,
+    );
+
+    await db.exec('set role anon');
+    try {
+      await expect(db.query('select * from public.shop_settings')).rejects.toThrow(/permission denied/);
+      await expect(db.query('select * from public.cash_closes')).rejects.toThrow(/permission denied/);
+    } finally {
+      await db.exec('reset role');
+    }
+  });
+
+  it('adds cost_snapshot without touching the lines already there', async () => {
+    const db = await database(SETTINGS_CLOSES_COST);
+    const line = (id: string, column = '', value = '') => `insert into public.sale_items
+      (id, shop_id, sale_id, product_id, name_snapshot, unit_price, qty, line_total, created_at${column})
+      values ('${id}', '${SHOP}', '${closeId}', '${closeId}', 'አምቦ', 3500, 1, 3500, '2026-12-28T09:50:00Z'${value})`;
+    await asMember(db, line('00000000-0000-4000-8000-00000000d002'));
+    await db.exec(readFileSync(join(DIR, SETTINGS_CLOSES_COST), 'utf8'));
+    await asMember(db, line('00000000-0000-4000-8000-00000000d003', ', cost_snapshot', ', 2600'));
+
+    const rows = await asMember<{ cost_snapshot: string | null }>(
+      db,
+      'select cost_snapshot from public.sale_items order by id',
+    );
+    expect(rows.map((row) => (row.cost_snapshot === null ? null : Number(row.cost_snapshot)))).toEqual([null, 2600]);
   });
 });
