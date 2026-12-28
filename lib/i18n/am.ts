@@ -55,6 +55,9 @@ export const am = {
   products: {
     title: 'ምርቶች',
     add: 'ምርት ጨምር',
+    import: 'ዝርዝር አስገባ',
+    importHint:
+      'በCSV ፋይል ያሉትን ምርቶች ከመጀመሪያ ክምችታቸው ጋር ይጨምራል። ባርኮዱ ቀድሞ ያለ ምርት ይዘለላል፤ ዋጋውና ክምችቱ አይለወጥም። ባርኮድ የሌላቸው ምርቶች በየጊዜው እንደ አዲስ ይጨመራሉ፤ ስለዚህ እንዲህ ያለውን ፋይል አንድ ጊዜ ብቻ ያስገቡ።',
     edit: 'ምርት አርትዕ',
     searchPlaceholder: 'በስም ወይም በባርኮድ ፈልግ',
     empty: 'ገና ምርት የለም',
@@ -117,6 +120,16 @@ export const am = {
     return: 'ተመላሽ',
     damage: 'ጉዳት',
     opening: 'መነሻ ክምችት',
+  },
+  scan: {
+    open: 'በካሜራ ቃኝ',
+    close: 'ካሜራውን ዝጋ',
+    view: 'የካሜራ እይታ',
+    hint: 'ባርኮዱን ከካሜራው ፊት ይያዙ። ያንኑ ዕቃ እንደገና ለመቁጠር አርቀው ይመልሱት።',
+    added: (name: string) => `ተጨምሯል፦ ${name}`,
+    unknown: (code: string) => `ባርኮዱ ${code} የሆነ ምርት የለም`,
+    denied: 'ለዚህ ድረ ገጽ ካሜራ አልተፈቀደም። በአሳሹ ቅንብሮች ይፍቀዱ ወይም ባርኮዱን ይተይቡ።',
+    unavailable: 'ካሜራውን መክፈት አልተቻለም። ካሜራ የሚጠቀሙ ሌሎች መተግበሪያዎችን ይዝጉ ወይም ባርኮዱን ይተይቡ።',
   },
   sell: {
     title: 'ሽያጭ',
@@ -356,6 +369,7 @@ export const am = {
     importSkipped: (n: number) => `${n} ቀድሞ ስለነበሩ ተዘለዋል`,
     importNotSaved: (n: number) => `${n} አልተቀመጡም`,
     importFailed: 'ፋይሉን ማንበብ አልተቻለም',
+    importMore: (n: number) => `እና ሌሎች ${n}`,
     csvErrors: {
       empty: 'ፋይሉ ባዶ ነው',
       noNameColumn: 'ቢያንስ "name" ወይም "name_am" ዓምድ ያስፈልጋል',

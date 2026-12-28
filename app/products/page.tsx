@@ -40,9 +40,14 @@ export default function ProductsPage() {
     <div className="flex flex-col gap-4">
       <header className="flex items-center justify-between gap-3">
         <h1 className="ethiopic text-2xl font-semibold">{t.products.title}</h1>
-        <ButtonLink href="/products/new" variant="primary">
-          <span className="ethiopic">{t.products.add}</span>
-        </ButtonLink>
+        <div className="flex flex-wrap justify-end gap-2">
+          <ButtonLink href="/products/import">
+            <span className="ethiopic">{t.products.import}</span>
+          </ButtonLink>
+          <ButtonLink href="/products/new" variant="primary">
+            <span className="ethiopic">{t.products.add}</span>
+          </ButtonLink>
+        </div>
       </header>
 
       <TextInput

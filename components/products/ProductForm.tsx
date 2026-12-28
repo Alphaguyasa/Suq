@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Field, NumberInput, Select, TextInput } from '@/components/ui/Field';
+import { CameraScan } from '@/components/scan/CameraScan';
 import { useOwnerApproval } from '@/components/ui/OwnerApproval';
 import { SaveError } from '@/components/ui/SaveError';
 import { classifyWriteError, ensureDevice, productsRepo, stockRepo } from '@/lib/db';
@@ -212,6 +213,8 @@ export function ProductForm({ product }: { product?: Product }) {
           className="num"
         />
       </Field>
+
+      <CameraScan once onCode={(code) => set('barcode', code)} />
 
       <Field
         htmlFor="f-name-am"

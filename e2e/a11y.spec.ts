@@ -85,7 +85,7 @@ test('the till passes axe (WCAG 2.1 AA) on every main screen', async ({ context,
   await expect(page.getByRole('button', { name: t.sales.print })).toBeVisible();
   await expectNoViolations(page, 'receipt');
 
-  for (const href of ['/products', '/reports', '/settings']) {
+  for (const href of ['/products', '/products/import', '/reports', '/settings']) {
     await page.locator(`a[href="${href}"]`).first().click();
     await page.waitForURL(`**${href}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -131,7 +131,7 @@ for (const [device, viewport] of [
     await expect(page.getByRole('button', { name: t.sales.print })).toBeVisible();
     await expectTouchTargets(page, 'receipt');
 
-    for (const href of ['/sales', '/products', '/reports', '/settings']) {
+    for (const href of ['/sales', '/products', '/products/import', '/reports', '/settings']) {
       await page.locator(`a[href="${href}"]`).first().click();
       await page.waitForURL(`**${href}`);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

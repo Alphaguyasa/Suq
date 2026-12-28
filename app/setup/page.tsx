@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
+import { ImportProducts } from '@/components/products/ImportProducts';
 import { Button } from '@/components/ui/Button';
 import { Field, TextInput } from '@/components/ui/Field';
 import { SaveError } from '@/components/ui/SaveError';
@@ -25,12 +26,7 @@ import type { WriteFailure } from '@/lib/db';
 import { RestoreError, canRestore, parseBackup, restoreBackup } from '@/lib/backup/restore';
 import type { RestoreErrorCode, RestoreSummary } from '@/lib/backup/restore';
 import { useBilingual } from '@/lib/i18n';
-import type { Dict } from '@/lib/i18n';
 import { unlockAs } from '@/lib/lock/lock';
-import { parseProductCsv } from '@/lib/seed/csv';
-import type { CsvError } from '@/lib/seed/csv';
-import { importProducts } from '@/lib/seed/import';
-import type { ImportResult } from '@/lib/seed/import';
 
 const TOTAL_STEPS = 4;
 
@@ -52,10 +48,6 @@ export default function SetupPage() {
   const [prefix, setPrefix] = useState('');
   const [cashierName, setCashierName] = useState('');
   const [pin, setPin] = useState('');
-  /* Kept as data, not text, so switching language re-renders the report. */
-  const [importResult, setImportResult] = useState<ImportResult>();
-  const [importErrors, setImportErrors] = useState<CsvError[]>([]);
-  const [importUnreadable, setImportUnreadable] = useState(false);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   /* The double-tap guard. `busy` drives the disabled button, but a state value
@@ -192,27 +184,6 @@ export default function SetupPage() {
       event.target.value = '';
     } finally {
       inFlight.current = false;
-      setBusy(false);
-    }
-  }
-
-  async function handleFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    setBusy(true);
-    setImportResult(undefined);
-    setImportErrors([]);
-    setImportUnreadable(false);
-    try {
-      const { products, errors } = parseProductCsv(await file.text());
-      setImportErrors(errors);
-      // Never throws for a row: failed rows come back in the result.
-      setImportResult(await importProducts(products));
-    } catch (cause) {
-      console.error('[setup] import file unreadable', cause);
-      setImportUnreadable(true);
-    } finally {
       setBusy(false);
     }
   }
@@ -361,48 +332,7 @@ export default function SetupPage() {
           <p className="ethiopic text-sm text-muted">{t.setup.importHint}</p>
           <p className="text-xs text-muted">{t.setup.importFormat}</p>
 
-          <input
-            type="file"
-            accept=".csv,text/csv"
-            onChange={(event) => void handleFile(event)}
-            disabled={busy}
-            className="ethiopic min-h-touch w-full rounded-lg border border-rule p-3 text-sm"
-          />
-
-          {importUnreadable ? (
-            <p role="alert" className="ethiopic text-sm font-medium text-ochre-ink">
-              {t.setup.importFailed}
-            </p>
-          ) : null}
-
-          {importResult ? (
-            <p data-testid="import-summary" className="ethiopic flex flex-wrap gap-x-3 text-sm font-medium">
-              <span className="text-birr-ink">{t.setup.imported(importResult.created)}</span>
-              {importResult.skipped > 0 ? (
-                <span className="text-muted">{t.setup.importSkipped(importResult.skipped)}</span>
-              ) : null}
-              {importResult.failed.length > 0 ? (
-                <span className="text-ochre-ink">{t.setup.importNotSaved(importResult.failed.length)}</span>
-              ) : null}
-            </p>
-          ) : null}
-
-          <SaveError failure={importResult?.failed[0]?.failure} testId="import-error" />
-
-          {importErrors.length > 0 || (importResult?.failed.length ?? 0) > 0 ? (
-            <ul className="flex flex-col gap-1 rounded-lg border border-ochre/40 bg-ochre/10 p-3 text-xs text-ochre-ink">
-              {[
-                ...importErrors.map((csvError) => csvErrorText(t, csvError)),
-                ...(importResult?.failed ?? []).map((row) => t.setup.csvErrors.notSaved(row.row, row.name)),
-              ]
-                .slice(0, 5)
-                .map((message) => (
-                  <li key={message} className="ethiopic">
-                    {message}
-                  </li>
-                ))}
-            </ul>
-          ) : null}
+          <ImportProducts id="s-import" onBusy={setBusy} />
         </section>
       ) : null}
 
@@ -421,19 +351,4 @@ export default function SetupPage() {
       </div>
     </div>
   );
-}
-
-function csvErrorText(t: Dict, error: CsvError): string {
-  switch (error.code) {
-    case 'empty':
-      return t.setup.csvErrors.empty;
-    case 'noNameColumn':
-      return t.setup.csvErrors.noNameColumn;
-    case 'noName':
-      return t.setup.csvErrors.noName(error.row);
-    case 'badPrice':
-      return t.setup.csvErrors.badPrice(error.row, error.column, error.value);
-    case 'badQuantity':
-      return t.setup.csvErrors.badQuantity(error.row, error.column, error.value);
-  }
 }

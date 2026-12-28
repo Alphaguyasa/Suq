@@ -36,7 +36,7 @@ Never `Date.now()` for `last_pull_at`. Tablet clocks drift and rows get silently
 
 Next.js 15 App Router · TypeScript strict · Tailwind v4 · Dexie 4 + `dexie-react-hooks` · Supabase JS v2 · Serwist (`@serwist/next`) for PWA.
 
-Barcode input is a USB scanner, which types into whatever has focus — so focus discipline on the sale screen *is* the barcode feature. There is no camera scanning in v1 and no scanner library.
+Barcode input is a USB scanner, which types into whatever has focus — so focus discipline on the sale screen *is* the barcode feature. Where the browser has its own barcode reader (`BarcodeDetector`, Chrome on Android), a camera button offers it as well (`lib/scan/camera.ts`); no scanner library is shipped.
 
 All POS routes are client components. There is no server-side data fetching in the till UI.
 

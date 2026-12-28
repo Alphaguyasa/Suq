@@ -50,6 +50,9 @@ export const en: Dict = {
   products: {
     title: 'Products',
     add: 'Add product',
+    import: 'Import list',
+    importHint:
+      'Adds the products in a CSV file, with their opening stock. A barcode that is already here is skipped, and its price and stock stay as they are. Products without a barcode are added every time, so import such a file only once.',
     edit: 'Edit product',
     searchPlaceholder: 'Search by name or barcode',
     empty: 'No products yet',
@@ -112,6 +115,16 @@ export const en: Dict = {
     return: 'Return',
     damage: 'Damage',
     opening: 'Opening stock',
+  },
+  scan: {
+    open: 'Scan with camera',
+    close: 'Close camera',
+    view: 'Camera view',
+    hint: 'Hold the barcode in front of the camera. To count the same item again, move it away and back.',
+    added: (name: string) => `Added: ${name}`,
+    unknown: (code: string) => `No product with barcode ${code}`,
+    denied: 'The camera is not allowed for this site. Allow it in the browser settings, or type the barcode.',
+    unavailable: 'The camera could not be opened. Close other apps that use it, or type the barcode.',
   },
   sell: {
     title: 'Sell',
@@ -355,6 +368,7 @@ export const en: Dict = {
     importSkipped: (n: number) => `${n} already here, skipped`,
     importNotSaved: (n: number) => `${n} not saved`,
     importFailed: 'Could not read that file',
+    importMore: (n: number) => `and ${n} more`,
     csvErrors: {
       empty: 'The file is empty',
       noNameColumn: 'Needs at least a "name" or "name_am" column',

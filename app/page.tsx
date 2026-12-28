@@ -3,6 +3,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CameraScan } from '@/components/scan/CameraScan';
 import { CartLines } from '@/components/sell/CartLines';
 import { PaymentPanel } from '@/components/sell/PaymentPanel';
 import { ProductTile } from '@/components/sell/ProductTile';
@@ -11,6 +12,7 @@ import type { PaymentMethod, Product, WriteFailure } from '@/lib/db';
 import { formatETB, parseETBOrZero } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { saleHref } from '@/lib/routes';
+import { sameBarcode } from '@/lib/scan/camera';
 import { useCart } from '@/lib/sell/useCart';
 
 /** Shorter than this and a search term could collide with a real barcode. */
@@ -132,6 +134,22 @@ export default function SellPage() {
     if (tiles.length === 1 && tiles[0]) addProduct(tiles[0]);
   }
 
+  /**
+   * A code the camera read. The search box is not focused as it is after a USB
+   * scan: on a phone that would raise the keyboard over the camera.
+   */
+  async function handleCameraCode(code: string): Promise<string> {
+    for (const barcode of sameBarcode(code)) {
+      const product = await productsRepo.getByBarcode(barcode);
+      if (product) {
+        cart.add(product);
+        setTerm('');
+        return t.scan.added(product.name_am);
+      }
+    }
+    return t.scan.unknown(code);
+  }
+
   const complete = useCallback(async () => {
     if (cart.items.length === 0 || busy) return;
 
@@ -218,6 +236,8 @@ export default function SellPage() {
           autoComplete="off"
           className="ethiopic min-h-touch w-full rounded-xl border border-rule bg-paper px-4 text-base placeholder:text-muted"
         />
+
+        <CameraScan onCode={handleCameraCode} />
 
         {products === undefined ? null : tiles.length === 0 ? (
           <p className="ethiopic py-8 text-center text-sm text-muted">

@@ -26,6 +26,7 @@ const STATIC_ROUTES = [
   '/offline',
   '/products',
   '/products/new',
+  '/products/import',
   '/sales',
   '/reports',
   '/settings',
@@ -70,8 +71,8 @@ const nextConfig: NextConfig = {
   /**
    * Receipts and products used to live at /sales/<id> and /products/<id>[/stock].
    * Printed QR codes, bookmarks and open tabs may still hold those, so the
-   * server forwards them. The patterns skip the static siblings (new, edit,
-   * stock, view) that share the prefix. Online only, which is fine: nothing in
+   * server forwards them. The patterns skip the static siblings (new, import,
+   * edit, stock, view) that share the prefix. Online only, which is fine: nothing in
    * the app links to the old paths any more.
    */
   async redirects() {
@@ -82,12 +83,12 @@ const nextConfig: NextConfig = {
         permanent: false,
       },
       {
-        source: '/products/:id((?!new$|edit$|stock$)[^/]+)/stock',
+        source: '/products/:id((?!new$|import$|edit$|stock$)[^/]+)/stock',
         destination: '/products/stock?id=:id',
         permanent: false,
       },
       {
-        source: '/products/:id((?!new$|edit$|stock$)[^/]+)',
+        source: '/products/:id((?!new$|import$|edit$|stock$)[^/]+)',
         destination: '/products/edit?id=:id',
         permanent: false,
       },
