@@ -5,7 +5,9 @@ import type { NextConfig } from 'next';
 import { DETAIL_SHELLS } from './lib/routes';
 
 /**
- * Serwist rather than next-pwa: next-pwa does not properly support Next 15.
+ * Serwist rather than next-pwa: next-pwa does not properly support the App Router.
+ * It builds the service worker as a webpack plugin, so `next build` and `next dev`
+ * run with --webpack; under Turbopack there would be no service worker at all.
  * Disabled in development so the service worker cannot serve a stale bundle
  * while you are editing.
  */

@@ -94,6 +94,8 @@ export function I18nProvider({
     [lang, setLang, toggleLang],
   );
 
+  // `chosen` is read only in handlers and effects; the rule cannot see past createElement.
+  // eslint-disable-next-line react-hooks/refs
   return createElement(I18nContext.Provider, { value }, children);
 }
 

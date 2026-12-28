@@ -17,7 +17,10 @@ import { useEffect, useRef } from 'react';
  */
 export function useVisiblePolling(task: () => void, intervalMs: number): void {
   const taskRef = useRef(task);
-  taskRef.current = task;
+  // Declared first, so it has run by the time the effect below calls the task.
+  useEffect(() => {
+    taskRef.current = task;
+  }, [task]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | undefined;

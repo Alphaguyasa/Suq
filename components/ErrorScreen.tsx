@@ -29,6 +29,8 @@ export function ErrorScreen({ error, dicts }: { error: Error; dicts: readonly Di
         <Button variant="primary" onClick={() => window.location.reload()}>
           <span className="ethiopic">{dicts.map((t) => t.errors.reload).join(' · ')}</span>
         </Button>
+        {/* A full load on purpose: after a crash the page's own router is not to be trusted. */}
+        {/* eslint-disable-next-line @next/next/no-location-assign-relative-destination */}
         <Button onClick={() => window.location.assign('/')}>
           <span className="ethiopic">{dicts.map((t) => t.errors.toSell).join(' · ')}</span>
         </Button>
