@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEVICE_META_ID, clearAllTables, db, localWrite, registerDevice, resetDevice, salesRepo } from '@/lib/db';
+import { DEVICE_META_ID, clearAllTables, db, localWrite, onLocalWrite, registerDevice, resetDevice, salesRepo } from '@/lib/db';
 import { PREVIOUS_TILL_KEY } from '@/lib/db/previous-till';
 import { resetEngineState, setAuthed, syncNow } from './engine';
 import { FakeServer } from './fake-server';
@@ -306,6 +306,44 @@ describe('2b. a product edited more than once before the till syncs', () => {
 
     expect(server.rows('products')).toEqual([expect.objectContaining({ sell_price: 4000 })]);
     expect(await till.db.outbox.count()).toBe(0);
+  });
+});
+
+describe('2c. a sale made while online', () => {
+  it('is sent at once and whole, in one go, after it is kept on the till', async () => {
+    await clearAllTables();
+    const meta = await registerDevice({ shop_id: SHOP, device_prefix: 'A1', cashier_name: 'T' });
+    const product = { ...makeProduct(), shop_id: meta.shop_id };
+    await db.products.put(product);
+
+    const server = new FakeServer();
+    const client = server.client();
+    const slow: typeof client = {
+      ...client,
+      // A network takes time, and a transaction does not wait for it.
+      upsert: async (...call) => {
+        await new Promise((done) => setTimeout(done, 20));
+        return client.upsert(...call);
+      },
+    };
+    const results: unknown[] = [];
+    let pushing = false;
+    const stop = onLocalWrite(() => {
+      if (pushing) return;
+      pushing = true;
+      void drainOutbox(slow, db)
+        .then((result) => results.push(result), (cause) => results.push(cause))
+        .finally(() => (pushing = false));
+    });
+    await salesRepo.create(
+      [{ product_id: product.id, name_snapshot: product.name_am, unit_price: 3500, qty: 2 }],
+      { method: 'cash' },
+    );
+    await vi.waitFor(() => expect(results).toHaveLength(1));
+    stop();
+
+    expect(results).toEqual([{ pushed: 3, remaining: false }]);
+    expect([server.count('sales'), server.count('sale_items'), server.onHand(product.id)]).toEqual([1, 1, -2]);
   });
 });
 

@@ -1,4 +1,5 @@
-import type { EntityTable } from 'dexie';
+import { Dexie } from 'dexie';
+import type { EntityTable, Transaction } from 'dexie';
 import { nowIso } from './id';
 import { db } from './schema';
 import type {
@@ -66,8 +67,33 @@ export function onLocalWrite(listener: WriteListener): () => void {
   return () => writeListeners.delete(listener);
 }
 
+/** Transactions that will announce their writes once, when they commit. */
+const announcing = new WeakSet<Transaction>();
+
+/**
+ * A sale is several writes inside one transaction. Announced from inside it, the
+ * push joined that transaction: it sent the sale before it was certain to be
+ * kept, then failed, because the transaction had ended while the network was
+ * awaited, and left the lines for the next round. So the news waits for the
+ * commit of the whole, and is given outside of it. A write that is rolled back
+ * is not announced at all.
+ */
 function announceWrite(): void {
-  for (const listener of writeListeners) listener();
+  let transaction: Transaction | undefined = Dexie.currentTransaction ?? undefined;
+  while (transaction?.parent) transaction = transaction.parent;
+
+  if (!transaction) {
+    tellListeners();
+  } else if (!announcing.has(transaction)) {
+    announcing.add(transaction);
+    transaction.on('complete', tellListeners);
+  }
+}
+
+function tellListeners(): void {
+  Dexie.ignoreTransaction(() => {
+    for (const listener of writeListeners) listener();
+  });
 }
 
 function outboxEntry(table: SyncedTable, row: { id: string }): OutboxEntry {
