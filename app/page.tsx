@@ -323,7 +323,7 @@ export default function SellPage() {
             <span className="num text-base">{formatETB(cart.totals.subtotal)}</span>
           </div>
 
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="ethiopic text-sm text-muted">{t.sell.discount}</span>
 
             <div className="flex items-center gap-1">
@@ -356,10 +356,11 @@ export default function SellPage() {
             </div>
           </div>
 
-          {/* The largest thing on screen, readable from the customer's side. */}
-          <div className="flex items-baseline justify-between gap-3 border-t border-rule pt-3">
+          {/* The largest thing on screen, readable from the customer's side. On a
+              narrow phone a six-figure total takes a line of its own. */}
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-2 border-t border-rule pt-3">
             <span className="ethiopic text-base font-medium">{t.sell.total}</span>
-            <span className="num text-5xl leading-none font-semibold">
+            <span className="num ml-auto text-5xl leading-none font-semibold">
               {formatETB(cart.totals.total)}
             </span>
           </div>
