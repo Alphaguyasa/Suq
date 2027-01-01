@@ -17,7 +17,12 @@ export default function ProductsPage() {
 
   // Reactive: the grid re-renders the moment a movement or edit lands,
   // which is what makes the low-stock dot appear while you watch it.
-  const products = useLiveQuery(() => productsRepo.search(term), [term]);
+  // Products switched off are listed too, after the others: this is the only
+  // place to find one and switch it on again. The sale screen leaves them out.
+  const products = useLiveQuery(
+    () => productsRepo.search(term, { includeInactive: true }),
+    [term],
+  );
   const onHand = useLiveQuery(() => stockRepo.cachedOnHandAll(), []);
 
   const sorted = useMemo(() => {
@@ -29,6 +34,7 @@ export default function ProductsPage() {
     } else {
       rows.sort((a, b) => a.name_am.localeCompare(b.name_am, 'am'));
     }
+    rows.sort((a, b) => Number(b.is_active) - Number(a.is_active));
 
     return rows;
   }, [products, onHand, sort]);
