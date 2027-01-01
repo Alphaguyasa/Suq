@@ -1,7 +1,7 @@
 'use client';
 
 import type { PaymentMethod } from '@/lib/db';
-import { formatETB, parseETBOrZero } from '@/lib/format';
+import { formatETB, isUnreadETB, parseTypedETB } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 
 const METHODS: PaymentMethod[] = ['cash', 'telebirr', 'card'];
@@ -28,7 +28,7 @@ export function PaymentPanel({
 }) {
   const t = useT();
 
-  const receivedCents = parseETBOrZero(received);
+  const receivedCents = parseTypedETB(received) ?? 0;
   const change = receivedCents - total;
   const showChange = method === 'cash' && receivedCents > 0;
 
@@ -67,7 +67,8 @@ export function PaymentPanel({
               value={received}
               onChange={(event) => onReceived(event.target.value)}
               placeholder="0.00"
-              className="num min-h-touch w-32 rounded-lg border border-rule bg-paper px-3 text-right text-lg"
+              aria-invalid={isUnreadETB(received) || undefined}
+              className="num min-h-touch w-32 rounded-lg border border-rule bg-paper px-3 text-right text-lg aria-invalid:border-2 aria-invalid:border-ochre"
             />
           </div>
 

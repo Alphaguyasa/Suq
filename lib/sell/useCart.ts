@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import type { Product } from '@/lib/db';
-import { parseETB } from '@/lib/format';
+import { isUnreadETB, parseTypedETB } from '@/lib/format';
 import { EMPTY_CART, getCart, subscribeToCart, updateCart } from './cart-store';
 import type { CartItem, DiscountMode } from './cart-store';
 
@@ -18,7 +18,8 @@ export interface CartTotals {
  * Pure, so the money path can be tested without rendering anything.
  *
  * A malformed discount is treated as zero rather than throwing: the cashier is
- * mid-keystroke, and a half-typed "1." must not take the total down with it.
+ * mid-keystroke, and "-" must not take the total down with it. The field is
+ * marked (isDiscountUnread), so a discount that is not given is not a surprise.
  * The discount is always clamped to the subtotal — the repository would reject
  * an over-large one anyway, but the total should never render as negative.
  */
@@ -34,11 +35,7 @@ export function computeTotals(
 
   if (raw !== '') {
     if (discountMode === 'amount') {
-      try {
-        discount = parseETB(raw);
-      } catch {
-        discount = 0;
-      }
+      discount = parseTypedETB(raw) ?? 0;
     } else {
       const percent = Number(raw);
       if (Number.isFinite(percent) && percent > 0) {
@@ -50,6 +47,12 @@ export function computeTotals(
   discount = Math.max(0, Math.min(discount, subtotal));
 
   return { subtotal, discount, total: subtotal - discount };
+}
+
+/** A discount was typed and none is given, because it cannot be read. */
+export function isDiscountUnread(mode: DiscountMode, input: string): boolean {
+  if (mode === 'amount') return isUnreadETB(input);
+  return input.trim() !== '' && !(Number(input) >= 0);
 }
 
 /** Applies a change to the lines only. */
@@ -131,5 +134,6 @@ export function useCart() {
     setDiscountMode,
     discountInput,
     setDiscountInput,
+    discountUnread: isDiscountUnread(discountMode, discountInput),
   };
 }

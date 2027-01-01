@@ -53,12 +53,17 @@ export function parseETBOrNull(input: string): number | null {
 }
 
 /**
- * parseETB for a field the cashier is still typing into: a half-finished "1."
- * yields 0 rather than throwing. Only for what is shown while typing; anything
- * being stored must tell "nothing" from "zero" (parseETBOrNull, parseETB).
+ * An amount in a field the cashier is still typing into: "10." is already ten
+ * birr, not nothing until the next digit. Null for an empty field and for one
+ * that cannot be read.
  */
-export function parseETBOrZero(input: string): number {
-  return parseETBOrNull(input) ?? 0;
+export function parseTypedETB(input: string): number | null {
+  return parseETBOrNull(input.trim().replace(/(\d)\.$/, '$1'));
+}
+
+/** Something was typed and it is not an amount: the field has to say so. */
+export function isUnreadETB(input: string): boolean {
+  return input.trim() !== '' && parseTypedETB(input) === null;
 }
 
 /** Quantities are not money: show them plainly, trimming a pointless ".00". */
