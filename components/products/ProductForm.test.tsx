@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addCashier, db, productsRepo } from '@/lib/db';
+import { addCashier, db, productsRepo, stockRepo } from '@/lib/db';
 import { freshDatabase } from '@/lib/db/test-helpers';
 import { I18nProvider } from '@/lib/i18n';
 import { en } from '@/lib/i18n/en';
@@ -74,6 +74,29 @@ describe('ProductForm', () => {
       en.common.saveFailedQuota,
     );
     expect(await db.products.count()).toBe(1);
+  });
+
+  it('keeps no product when its opening stock is refused, and one product after the retry', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const quota = Object.assign(new Error('full'), { name: 'QuotaExceededError' });
+    const opening = vi.spyOn(stockRepo, 'openingStock').mockRejectedValueOnce(quota);
+
+    renderNewForm();
+    fill('f-sell', '25');
+    fill('f-opening', '12');
+    save();
+
+    expect(await screen.findByText(en.common.saveFailedQuota)).toBeTruthy();
+    expect(await db.products.count()).toBe(0);
+    expect(await db.outbox.count()).toBe(0);
+
+    opening.mockRestore();
+    save();
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/products'));
+    const [product, ...others] = await db.products.toArray();
+    expect(others).toEqual([]);
+    expect(await stockRepo.onHand(product!.id)).toBe(12);
+    expect(await stockRepo.cachedOnHand(product!.id)).toBe(12);
   });
 });
 
