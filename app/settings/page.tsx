@@ -30,6 +30,7 @@ import type { Cashier, WriteFailure } from '@/lib/db';
 import { backupFileName, buildBackup, downloadFile, productsCsv, salesCsv } from '@/lib/backup/export';
 import { useBilingual, useLang } from '@/lib/i18n';
 import { lockNow } from '@/lib/lock/lock';
+import { forgetCart } from '@/lib/sell/cart-store';
 import { persistState, requestAndRecord } from '@/lib/storage/persist';
 import type { PersistState } from '@/lib/storage/persist';
 
@@ -248,6 +249,7 @@ export default function SettingsPage() {
         shopName={settings.shop_name_am || settings.shop_name}
         onReset={async () => {
           await resetDevice();
+          forgetCart();
           router.push('/setup');
         }}
       />
