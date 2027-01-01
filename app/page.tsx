@@ -13,6 +13,7 @@ import { formatETB, parseTypedETB } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { saleHref } from '@/lib/routes';
 import { sameBarcode } from '@/lib/scan/camera';
+import { productMatcher } from '@/lib/search';
 import { useCart } from '@/lib/sell/useCart';
 
 /** Shorter than this and a search term could collide with a real barcode. */
@@ -61,16 +62,7 @@ export default function SellPage() {
   const tiles = useMemo(() => {
     if (!products) return [];
 
-    const needle = term.trim().toLowerCase();
-
-    if (needle) {
-      return products.filter(
-        (product) =>
-          product.name.toLowerCase().includes(needle) ||
-          product.name_am.toLowerCase().includes(needle) ||
-          (product.barcode?.toLowerCase().includes(needle) ?? false),
-      );
-    }
+    if (term.trim()) return products.filter(productMatcher(term));
 
     // No search term: most recently sold float to the top.
     const rank = new Map((recent ?? []).map((id, index) => [id, index]));
