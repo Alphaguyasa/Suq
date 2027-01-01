@@ -26,6 +26,8 @@ export default function SignInPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<{ failure: AuthFailure; raw: string }>();
   const [notice, setNotice] = useState<string>();
+  /** Signed in, but this till will not sync with that account. */
+  const [warning, setWarning] = useState<string>();
   /** Signed in, but connecting the shop failed: a server problem, not a login one. */
   const [shopError, setShopError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -38,7 +40,10 @@ export default function SignInPage() {
   async function afterSignIn() {
     try {
       const { outcome } = await adoptShopFromMembership();
-      setNotice(outcome === 'no-membership' ? t.auth.noShop : t.auth.shopAdopted);
+      if (outcome === 'no-membership') setWarning(t.auth.noShop);
+      // The till already holds another shop's records, so it stays with that shop.
+      else if (outcome === 'refused') setWarning(t.syncSheet.errors.permission);
+      else setNotice(t.auth.shopAdopted);
     } catch (cause) {
       setShopError(cause instanceof Error ? cause.message : String(cause));
     }
@@ -48,6 +53,7 @@ export default function SignInPage() {
     event.preventDefault();
     setError(undefined);
     setNotice(undefined);
+    setWarning(undefined);
     setShopError(undefined);
     setBusy(true);
 
@@ -93,6 +99,8 @@ export default function SignInPage() {
                 await signOut();
                 setUser(null);
                 setNotice(undefined);
+                setWarning(undefined);
+                setShopError(undefined);
               } finally {
                 setBusy(false);
               }
@@ -147,6 +155,12 @@ export default function SignInPage() {
       )}
 
       {shopError ? <SyncErrorMessage raw={shopError} testId="shop-error" /> : null}
+
+      {warning ? (
+        <p data-testid="shop-warning" className="ethiopic text-sm font-medium text-ochre-ink">
+          {warning}
+        </p>
+      ) : null}
 
       {notice ? <p className="ethiopic text-sm font-medium text-birr-ink">{notice}</p> : null}
 

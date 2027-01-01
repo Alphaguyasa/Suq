@@ -39,6 +39,14 @@ describe('parseETB', () => {
     expect(() => parseETB('1.2.3')).toThrow(TypeError);
   });
 
+  it('takes commas only between thousands, so "12,50" is never 1,250 birr', () => {
+    expect(parseETB('1,234,567.5')).toBe(123456750);
+    expect(parseETB('1 200')).toBe(120000);
+    for (const typed of ['12,50', '12,5', '1,2345', '1234,567', ',50', '12,']) {
+      expect(() => parseETB(typed), typed).toThrow(TypeError);
+    }
+  });
+
   it('rejects negative amounts', () => {
     expect(() => parseETB('-5')).toThrow(TypeError);
     expect(() => parseETB('-0.50')).toThrow(TypeError);

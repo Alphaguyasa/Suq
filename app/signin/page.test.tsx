@@ -42,6 +42,15 @@ describe('sign-in errors', () => {
     expect(screen.queryByText(/Invalid login credentials/)).toBeNull();
   });
 
+  it('does not call a refused move to another shop a success', async () => {
+    auth.signIn.mockResolvedValue({ id: 'u1', email: 'a@b.et' });
+    shop.adoptShopFromMembership.mockResolvedValue({ outcome: 'refused', shopId: 's2' });
+    submit();
+
+    expect((await screen.findByTestId('shop-warning')).textContent).toBe(am.syncSheet.errors.permission);
+    expect(screen.queryByText(am.auth.shopAdopted)).toBeNull();
+  });
+
   it('explains a failed shop lookup as a sync problem, not as a success notice', async () => {
     auth.signIn.mockResolvedValue({ id: 'u1', email: 'a@b.et' });
     shop.adoptShopFromMembership.mockRejectedValue(new Error('TypeError: Failed to fetch'));

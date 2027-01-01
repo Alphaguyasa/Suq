@@ -2,7 +2,7 @@
 
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Field, Select, TextInput } from '@/components/ui/Field';
@@ -79,9 +79,12 @@ export default function SettingsPage() {
     });
   }, [settings]);
 
+  /* On the code itself, not the row: every finished sync writes the row, and a
+     half-typed code was replaced by the old one under the owner's fingers. */
+  const storedPrefix = device?.device_prefix;
   useEffect(() => {
-    if (device) setPrefix(device.device_prefix);
-  }, [device]);
+    if (storedPrefix !== undefined) setPrefix(storedPrefix);
+  }, [storedPrefix]);
 
   async function handleSave(event: FormEvent) {
     event.preventDefault();
@@ -100,6 +103,9 @@ export default function SettingsPage() {
       const cleaned = prefix.trim().toUpperCase();
       if (cleaned && device && cleaned !== device.device_prefix) {
         await db.device_meta.update(device.id, { device_prefix: cleaned });
+      } else if (device) {
+        // Left empty: the till keeps its code, so show it.
+        setPrefix(device.device_prefix);
       }
     } catch (cause) {
       console.error('[settings] not saved', cause);
@@ -417,9 +423,21 @@ function CashierSection({ cashiers }: { cashiers: Cashier[] }) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string>();
   const [saveError, setSaveError] = useState<WriteFailure>();
+  // A second tap in the same task would call the cashier just added a duplicate.
+  const inFlight = useRef(false);
 
   async function handleAdd(event: FormEvent) {
     event.preventDefault();
+    if (inFlight.current) return;
+    inFlight.current = true;
+    try {
+      await add();
+    } finally {
+      inFlight.current = false;
+    }
+  }
+
+  async function add() {
     setSaveError(undefined);
 
     if (!name.trim()) return setError(t.common.required);

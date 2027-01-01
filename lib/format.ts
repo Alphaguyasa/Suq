@@ -68,7 +68,7 @@ export function formatQty(qty: number): string {
 
 /**
  * Parse a price the cashier typed into integer cents: "12.35" -> 1235.
- * Accepts thousands separators and up to two decimal places. Throws on
+ * Accepts commas between thousands and up to two decimal places. Throws on
  * anything else rather than silently rounding — a wrong price is worse
  * than a rejected keystroke. Negative amounts are rejected too: no price,
  * cost, discount or cash received is ever below zero, and letting "-5"
@@ -76,7 +76,11 @@ export function formatQty(qty: number): string {
  * no longer say which field was wrong.
  */
 export function parseETB(input: string): number {
-  const cleaned = input.trim().replace(/[,\s]/g, '');
+  const typed = input.replace(/\s/g, '');
+  // Only where thousands go: "12,50" is how many people write 12.50, and taking
+  // the comma out made it 1,250 birr.
+  const grouped = /^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(typed);
+  const cleaned = grouped ? typed.replace(/,/g, '') : typed;
 
   if (!/^\d+(\.\d{1,2})?$|^\.\d{1,2}$/.test(cleaned)) {
     throw new TypeError(`parseETB cannot parse "${input}" as a price`);
