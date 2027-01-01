@@ -51,6 +51,13 @@ test('a cashier needs the owner PIN to void; the owner does not', async ({ page 
   await expect(page.locator('#void-reason')).toHaveValue('ስህተት');
   expect(await readLocal(page, 'sales')).toHaveLength(1);
 
+  // The owner types their PIN, then thinks better of it. It must not stay behind.
+  await ownerPin.fill(CASHIER.pin);
+  await page.getByRole('button', { name: t.common.cancel }).click();
+  await page.getByRole('button', { name: t.sales.void }).click();
+  await expect(ownerPin).toHaveValue('');
+  await page.locator('#void-reason').fill('ስህተት');
+
   await ownerPin.fill(CASHIER.pin);
   await page.getByRole('button', { name: t.sales.void }).click();
   await expect(page.getByText(t.sales.voidedAs)).toBeVisible();
