@@ -283,6 +283,30 @@ describe('2b. a product edited more than once before the till syncs', () => {
     expect(server.rows('products')).toEqual([expect.objectContaining({ name: 'Ambo 1L', sell_price: 4000 })]);
     expect(server.count('sales')).toBe(1);
   });
+
+  it('never lets an edit still waiting for its retry overwrite the newer one', async () => {
+    const server = new FakeServer();
+    server.keepsNewerProduct = false;
+    const till = await replica('suq-edited-while-waiting', 'A1');
+    const product = makeProduct();
+
+    await localWrite('products', product, till.db);
+    server.failUpsertsRemaining = 1;
+    expect((await drainOutbox(server.client(), till.db)).error).toBeDefined();
+
+    // Corrected at once, and sent at once: the first edit is still held back.
+    await localWrite('products', { ...product, sell_price: 4000, updated_at: '2026-07-31T09:01:00.000Z' }, till.db);
+    await drainOutbox(server.client(), till.db);
+    expect(server.rows('products')).toEqual([expect.objectContaining({ sell_price: 4000 })]);
+
+    // A minute later that first edit would have been ready again.
+    const minuteAgo = new Date(Date.now() - 61_000).toISOString();
+    await till.db.outbox.toCollection().modify({ last_tried_at: minuteAgo });
+    await drainOutbox(server.client(), till.db);
+
+    expect(server.rows('products')).toEqual([expect.objectContaining({ sell_price: 4000 })]);
+    expect(await till.db.outbox.count()).toBe(0);
+  });
 });
 
 describe('3. clock skew', () => {
