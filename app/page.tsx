@@ -329,7 +329,7 @@ export default function SellPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="ethiopic text-sm text-muted">{t.sell.discount}</span>
 
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               {(['amount', 'percent'] as const).map((mode) => (
                 <button
                   key={mode}

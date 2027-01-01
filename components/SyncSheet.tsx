@@ -30,7 +30,7 @@ export function SyncSheet({ status, onClose }: { status: SyncStatus; onClose: ()
   return (
     <div
       data-print-hide=""
-      className="absolute top-16 right-2 z-30 flex w-72 max-w-[calc(100vw-1rem)] flex-col gap-3 rounded-xl border border-rule bg-paper p-4 shadow-lg"
+      className="absolute top-full right-2 z-30 flex w-72 max-w-[calc(100vw-1rem)] flex-col gap-3 rounded-xl border border-rule bg-paper p-4 shadow-lg"
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="ethiopic text-base font-semibold">{t.syncSheet.title}</h2>

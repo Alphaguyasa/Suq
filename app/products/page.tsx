@@ -44,7 +44,7 @@ export default function ProductsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex items-center justify-between gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="ethiopic text-2xl font-semibold">{t.products.title}</h1>
         <div className="flex flex-wrap justify-end gap-2">
           <ButtonLink href="/products/import">
@@ -65,10 +65,10 @@ export default function ProductsPage() {
         className="ethiopic"
       />
 
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="num text-xs text-muted">{t.products.count(sorted.length)}</span>
 
-        <div className="flex gap-1" role="group" aria-label={t.products.sort}>
+        <div className="flex flex-wrap gap-1" role="group" aria-label={t.products.sort}>
           {(
             [
               ['name', t.products.sortByName],

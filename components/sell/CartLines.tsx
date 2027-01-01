@@ -48,7 +48,7 @@ export function CartLines({
               </button>
             </div>
 
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -71,7 +71,7 @@ export function CartLines({
                 </button>
               </div>
 
-              <div className="flex flex-col items-end leading-tight">
+              <div className="ml-auto flex flex-col items-end leading-tight">
                 <span className="num text-base font-semibold">
                   {formatETB(Math.round(item.unit_price * item.qty))}
                 </span>

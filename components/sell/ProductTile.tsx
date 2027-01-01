@@ -30,7 +30,7 @@ export function ProductTile({
         {product.name_am}
       </span>
 
-      <div className="flex items-end justify-between gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-2">
         <span className="num text-base leading-none font-semibold">
           {formatETB(product.sell_price)}
         </span>

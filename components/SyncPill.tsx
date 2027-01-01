@@ -77,11 +77,11 @@ export function SyncPill({ state, pending = 0, onClick }: SyncPillProps) {
         data-state={state}
         data-pending={pending}
         /* 56px tap target per BUILD_GUIDE 5.3; the visible pill sits inside it. */
-        className="inline-flex min-h-touch items-center rounded-full px-1"
+        className="inline-flex min-h-touch max-w-full items-center rounded-full px-1"
       >
         <span className="sr-only">{`${t.sync.label}:`}</span>{' '}
         <span
-          className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 transition-colors ${styles.pill}`}
+          className={`inline-flex flex-wrap items-center gap-2 rounded-full border px-3 py-2 transition-colors ${styles.pill}`}
         >
           <span className={`size-2 shrink-0 rounded-full ${styles.dot}`} aria-hidden="true" />
           <span className="ethiopic text-sm leading-none font-medium whitespace-nowrap">
