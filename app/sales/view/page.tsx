@@ -110,21 +110,27 @@ function SaleDetail({ id }: { id: string }) {
  * who voided this and why, the answer should be a row, not a shrug.
  */
 function VoidControl({ saleId }: { saleId: string }) {
-  const { t, other } = useBilingual();
+  const t = useT();
   const [open, setOpen] = useState(false);
+
+  // The form is its own component, so that closing it forgets what was typed: the
+  // owner's PIN was still in it after Cancel, and the cashier could void alone.
+  if (open) return <VoidForm saleId={saleId} onClose={() => setOpen(false)} />;
+
+  return (
+    <Button type="button" variant="danger" onClick={() => setOpen(true)}>
+      <span className="ethiopic">{t.sales.void}</span>
+    </Button>
+  );
+}
+
+function VoidForm({ saleId, onClose }: { saleId: string; onClose: () => void }) {
+  const { t, other } = useBilingual();
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<WriteFailure>();
   const owner = useOwnerApproval('void-owner-pin');
-
-  if (!open) {
-    return (
-      <Button type="button" variant="danger" onClick={() => setOpen(true)}>
-        <span className="ethiopic">{t.sales.void}</span>
-      </Button>
-    );
-  }
 
   async function handleVoid() {
     if (!reason.trim()) {
@@ -140,8 +146,7 @@ function VoidControl({ saleId }: { saleId: string }) {
       // owner's PIN for it (ROADMAP item 32). Checked before anything is written.
       if (!(await owner.approve())) return;
       await salesRepo.voidSale(saleId, reason.trim());
-      setOpen(false);
-      setReason('');
+      onClose();
     } catch (cause) {
       // The void is one transaction: either the void row, its lines and the
       // stock coming back were all written, or none of them were.
@@ -180,7 +185,7 @@ function VoidControl({ saleId }: { saleId: string }) {
         <Button type="button" variant="danger" disabled={busy} onClick={() => void handleVoid()}>
           <span className="ethiopic">{t.sales.void}</span>
         </Button>
-        <Button type="button" variant="quiet" onClick={() => setOpen(false)}>
+        <Button type="button" variant="quiet" onClick={onClose}>
           <span className="ethiopic">{t.common.cancel}</span>
         </Button>
       </div>
