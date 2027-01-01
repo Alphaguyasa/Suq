@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/Button';
 import { NumberInput } from '@/components/ui/Field';
 import { getSettings, productsRepo, salesRepo, stockRepo } from '@/lib/db';
 import type { PaymentMethod, Sale, SaleItem } from '@/lib/db';
-import { formatETB, formatQty, parseETBOrZero } from '@/lib/format';
+import { formatETB, formatQty, parseETBOrNull } from '@/lib/format';
 import { useLang, useT } from '@/lib/i18n';
 import { cashUpText } from '@/lib/reports/cashup-text';
 import { reorderText } from '@/lib/reports/reorder-text';
@@ -31,6 +31,7 @@ import {
 } from '@/lib/reports/compute';
 import type { PeriodKey } from '@/lib/reports/period';
 import { daysIn, periodFor, previousPeriod } from '@/lib/reports/period';
+import { useToday } from '@/lib/hooks/useToday';
 
 const PERIODS: PeriodKey[] = ['today', 'week', 'month'];
 const METHODS: PaymentMethod[] = ['cash', 'telebirr', 'card', 'credit'];
@@ -45,8 +46,11 @@ export default function ReportsPage() {
   const [floatInput, setFloatInput] = useState('');
   const [countedInput, setCountedInput] = useState('');
 
-  const period = useMemo(() => periodFor(periodKey), [periodKey]);
-  const prior = useMemo(() => previousPeriod(periodKey), [periodKey]);
+  // Not while a drawer is being counted: a shop that closes past midnight is still
+  // counting the day before.
+  const day = useToday(floatInput.trim() === '' && countedInput.trim() === '');
+  const period = useMemo(() => periodFor(periodKey, day), [periodKey, day]);
+  const prior = useMemo(() => previousPeriod(periodKey, day), [periodKey, day]);
 
   // Everything reads local Dexie, so reports work offline like the rest.
   // Only the two periods on screen are read, through the created_at index,
@@ -89,14 +93,15 @@ export default function ReportsPage() {
   // The shared summary always names best sellers by revenue, whatever the list is sorted by.
   const topByRevenue = useMemo(() => topProducts(periodItems, 'revenue'), [periodItems]);
 
+  /* A figure that cannot be read ("12OO") is no count at all. Read as zero it was
+     saved as a drawer with everything missing. */
+  const float = parseETBOrNull(floatInput);
+  const counted = parseETBOrNull(countedInput);
+  const floatUnread = float === null && floatInput.trim() !== '';
+  const countedUnread = counted === null && countedInput.trim() !== '';
   const drawer = useMemo(
-    () =>
-      cashUp(
-        inPeriod,
-        parseETBOrZero(floatInput),
-        countedInput.trim() === '' ? null : parseETBOrZero(countedInput),
-      ),
-    [inPeriod, floatInput, countedInput],
+    () => cashUp(inPeriod, float ?? 0, floatUnread ? null : counted),
+    [inPeriod, float, floatUnread, counted],
   );
 
   if (current === undefined || settings === undefined) return null;
@@ -314,6 +319,7 @@ export default function ReportsPage() {
             <span className="ethiopic text-sm font-medium">{t.reports.openingFloat}</span>
             <NumberInput
               value={floatInput}
+              invalid={floatUnread}
               placeholder="0.00"
               onChange={(event) => setFloatInput(event.target.value)}
             />
@@ -323,6 +329,7 @@ export default function ReportsPage() {
             <span className="ethiopic text-sm font-medium">{t.reports.countedDrawer}</span>
             <NumberInput
               value={countedInput}
+              invalid={countedUnread}
               placeholder="0.00"
               onChange={(event) => setCountedInput(event.target.value)}
             />

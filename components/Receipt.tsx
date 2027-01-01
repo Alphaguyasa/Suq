@@ -29,7 +29,8 @@ export function Receipt({
 }) {
   const t = useT();
   const width = settings.printer_width;
-  const change = sale.cash_received !== null ? sale.cash_received - sale.total : null;
+  // Sales saved before 2027 hold 0 when nothing was typed, which is not an amount received.
+  const received = sale.cash_received || null;
 
   return (
     <>
@@ -107,10 +108,10 @@ export function Receipt({
             value={t.payment[sale.payment_method]}
             valueClass="ethiopic"
           />
-          {sale.cash_received !== null ? (
+          {received !== null ? (
             <>
-              <Row label={t.sell.received} value={formatETB(sale.cash_received)} />
-              <Row label={t.sell.change} value={formatETB(change ?? 0)} strong />
+              <Row label={t.sell.received} value={formatETB(received)} />
+              <Row label={t.sell.change} value={formatETB(received - sale.total)} strong />
             </>
           ) : null}
         </div>
