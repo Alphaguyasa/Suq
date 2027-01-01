@@ -17,7 +17,7 @@ export function ProductCard({ product, onHand }: { product: Product; onHand: num
       className="flex h-full w-full flex-col gap-1 rounded-xl border border-rule bg-paper p-3 transition-colors hover:border-ink"
     >
       <div className="flex items-start justify-between gap-2">
-        <span className="ethiopic text-base leading-snug font-semibold">{product.name_am}</span>
+        <span className="ethiopic min-w-0 text-base leading-snug font-semibold">{product.name_am}</span>
         {low ? (
           <span
             role="img"
@@ -34,7 +34,7 @@ export function ProductCard({ product, onHand }: { product: Product; onHand: num
         <span className="ethiopic text-xs text-muted">{t.products.inactive}</span>
       ) : null}
 
-      <div className="mt-3 flex items-end justify-between gap-2">
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-2">
         <span className="num text-lg leading-none font-semibold">
           {formatETB(product.sell_price)}
         </span>

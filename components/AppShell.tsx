@@ -68,7 +68,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-dvh flex-col">
       <header
         data-print-hide=""
-        className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between border-b border-rule bg-paper px-3 sm:px-4"
+        className="sticky top-0 z-20 flex min-h-16 shrink-0 flex-wrap items-center justify-between border-b border-rule bg-paper px-3 sm:px-4"
       >
         <span className="ethiopic text-xl font-semibold tracking-tight">{t.app.name}</span>
 

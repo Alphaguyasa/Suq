@@ -55,7 +55,7 @@ export function PaymentPanel({
           a second the cashier does not have. */}
       {method === 'cash' ? (
         <div className="flex flex-col gap-2 rounded-lg border border-rule p-3">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <label htmlFor="received" className="ethiopic text-sm text-muted">
               {t.sell.received}
             </label>
@@ -68,7 +68,7 @@ export function PaymentPanel({
               onChange={(event) => onReceived(event.target.value)}
               placeholder="0.00"
               aria-invalid={isUnreadETB(received) || undefined}
-              className="num min-h-touch w-32 rounded-lg border border-rule bg-paper px-3 text-right text-lg aria-invalid:border-2 aria-invalid:border-ochre"
+              className="num min-h-touch w-32 max-w-full rounded-lg border border-rule bg-paper px-3 text-right text-lg aria-invalid:border-2 aria-invalid:border-ochre"
             />
           </div>
 

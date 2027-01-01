@@ -83,6 +83,8 @@ body {
   font-family: var(--font-ui);
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
+  /* With large text, a word too long for its box breaks instead of running off the phone. */
+  overflow-wrap: break-word;
 }
 
 /*
