@@ -1,9 +1,10 @@
+import { Dexie } from 'dexie';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { newId, nowIso } from './id';
 import { db } from './schema';
 import type { Product } from './schema';
 import { TEST_SHOP, freshDatabase } from './test-helpers';
-import { localWrite, localWriteMany } from './write';
+import { localWrite, localWriteMany, onLocalWrite } from './write';
 
 function draftProduct(): Product {
   return {
@@ -89,5 +90,55 @@ describe('localWrite', () => {
   it('does nothing at all for an empty batch', async () => {
     await localWriteMany('products', []);
     expect(await db.outbox.count()).toBe(0);
+  });
+});
+
+describe('onLocalWrite', () => {
+  /** What a listener finds when it is told: rows queued, and no open transaction. */
+  function listen() {
+    const told: Promise<{ queued: number; inside: boolean }>[] = [];
+    const stop = onLocalWrite(() => {
+      const inside = Boolean(Dexie.currentTransaction);
+      told.push(db.outbox.count().then((queued) => ({ queued, inside })));
+    });
+    return { told, stop };
+  }
+
+  it('tells once, after the whole transaction is kept', async () => {
+    const { told, stop } = listen();
+    await db.transaction('rw', db.products, db.outbox, async () => {
+      await localWrite('products', draftProduct());
+      await db.transaction('rw', db.products, db.outbox, () => localWrite('products', draftProduct()));
+      await localWriteMany('products', [draftProduct(), draftProduct()]);
+      expect(told).toHaveLength(0);
+    });
+    await vi.waitFor(() => expect(told).toHaveLength(1));
+    stop();
+
+    expect(await told[0]).toEqual({ queued: 4, inside: false });
+  });
+
+  it('says nothing about writes that were rolled back', async () => {
+    const { told, stop } = listen();
+    await expect(
+      db.transaction('rw', db.products, db.outbox, async () => {
+        await localWrite('products', draftProduct());
+        throw new Error('no room left');
+      }),
+    ).rejects.toThrow('no room left');
+    await new Promise((done) => setTimeout(done, 20));
+    stop();
+
+    expect(told).toHaveLength(0);
+    expect(await db.outbox.count()).toBe(0);
+  });
+
+  it('still tells about a single write', async () => {
+    const { told, stop } = listen();
+    await localWrite('products', draftProduct());
+    await vi.waitFor(() => expect(told).toHaveLength(1));
+    stop();
+
+    expect(await told[0]).toEqual({ queued: 1, inside: false });
   });
 });
