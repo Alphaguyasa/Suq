@@ -52,7 +52,7 @@ export function classifyAuthError(error: { code?: unknown; name?: unknown; messa
 
 /** What each browser says when a fetch never reached the server. */
 export const NETWORK =
-  /failed to fetch|networkerror|network request failed|load failed|fetch failed|err_internet|err_network/i;
+  /failed to fetch|networkerror|network request failed|load failed|fetch failed|err_internet|err_network|did not answer in time/i;
 
 /**
  * The known failures speak for themselves. An unknown one keeps the server's
