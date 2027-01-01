@@ -127,6 +127,16 @@ export function lockNow(): void {
   setState({ locked: true });
 }
 
+/**
+ * The idle lock. Not on a till without cashiers: the lock screen would have no
+ * name to tap, and an owner who paused during setup could not get back in.
+ */
+async function lockWhenIdle(): Promise<boolean> {
+  if (!(await anyCashiers())) return false;
+  lockNow();
+  return true;
+}
+
 export function useLock(): LockState {
   return useSyncExternalStore(subscribe, getState, getState);
 }
@@ -134,25 +144,50 @@ export function useLock(): LockState {
 /**
  * Locks after five idle minutes. Any pointer or key activity resets it, so a
  * cashier mid-transaction is never locked out by the clock.
+ *
+ * The timer alone is not enough: a sleeping phone stops its timers, so a till
+ * picked up after an hour was still unlocked, and the first tap started the five
+ * minutes again. So the clock is asked as well, when the screen comes back and
+ * before any activity counts.
  */
 export function useIdleLock(enabled: boolean): void {
   useEffect(() => {
     if (!enabled) return;
 
     let timer: ReturnType<typeof setTimeout>;
+    let lastActivity = Date.now();
+
+    const sleptThrough = () => Date.now() - lastActivity >= IDLE_TIMEOUT_MS;
+
+    const arm = () => {
+      clearTimeout(timer);
+      lastActivity = Date.now();
+      timer = setTimeout(() => void lockWhenIdle(), IDLE_TIMEOUT_MS);
+      touchSession();
+    };
 
     const reset = () => {
-      clearTimeout(timer);
-      timer = setTimeout(lockNow, IDLE_TIMEOUT_MS);
-      touchSession();
+      if (!sleptThrough()) {
+        arm();
+        return;
+      }
+      void lockWhenIdle().then((didLock) => {
+        if (!didLock) arm();
+      });
+    };
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && sleptThrough()) void lockWhenIdle();
     };
 
     const events = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
     for (const event of events) window.addEventListener(event, reset, { passive: true });
-    reset();
+    document.addEventListener('visibilitychange', onVisible);
+    arm();
 
     return () => {
       clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
       for (const event of events) window.removeEventListener(event, reset);
     };
   }, [enabled]);

@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addCashier, db, removeCashier } from '@/lib/db';
-import { IDLE_TIMEOUT_MS, SESSION_KEY, initialiseLock, lockNow, resetLockState, unlockAs, useLock } from './lock';
+import { IDLE_TIMEOUT_MS, SESSION_KEY, initialiseLock, lockNow, resetLockState, unlockAs, useIdleLock, useLock } from './lock';
 
 const lockState = () => renderHook(() => useLock()).result.current;
 
@@ -75,5 +75,58 @@ describe('lock', () => {
     sessionStorage.setItem(SESSION_KEY, '{not json');
     await initialiseLock();
     expect(lockState().locked).toBe(true);
+  });
+});
+
+describe('idle lock on a phone that was asleep', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** The clock moves on, and no timer fires: what a sleeping phone does. */
+  function sleep(ms: number): void {
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now + ms);
+  }
+
+  async function unlockedTill(): Promise<() => void> {
+    const cashier = await addCashier('Abebe', '1234');
+    await initialiseLock();
+    await unlockAs(cashier);
+    return renderHook(() => useIdleLock(true)).unmount;
+  }
+
+  it('locks when the screen comes back', async () => {
+    const stop = await unlockedTill();
+    sleep(IDLE_TIMEOUT_MS + 1);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.waitFor(() => expect(lockState().locked).toBe(true));
+    stop();
+  });
+
+  it('locks at the first tap instead of starting five more minutes', async () => {
+    const stop = await unlockedTill();
+    sleep(IDLE_TIMEOUT_MS + 1);
+    window.dispatchEvent(new Event('pointerdown'));
+    await vi.waitFor(() => expect(lockState().locked).toBe(true));
+    stop();
+  });
+
+  it('never locks a till that has no cashier to unlock it', async () => {
+    await initialiseLock();
+    const stop = renderHook(() => useIdleLock(true)).unmount;
+    sleep(IDLE_TIMEOUT_MS + 1);
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('pointerdown'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(lockState().locked).toBe(false);
+    stop();
+  });
+
+  it('stays unlocked after a short look away', async () => {
+    const stop = await unlockedTill();
+    sleep(IDLE_TIMEOUT_MS - 1000);
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('pointerdown'));
+    expect(lockState().locked).toBe(false);
+    stop();
   });
 });
