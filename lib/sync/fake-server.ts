@@ -35,6 +35,12 @@ export class FakeServer {
    * trigger does — whatever created_at the device sent.
    */
   hasReceivedAt = true;
+
+  /**
+   * Whether the products_last_write_wins trigger is applied. Without it the
+   * server keeps whatever arrives last, so the till must not send old after new.
+   */
+  keepsNewerProduct = true;
   failUpsertsRemaining = 0;
 
   /**
@@ -130,7 +136,14 @@ export class FakeServer {
           // The products_last_write_wins trigger: an edit that is not newer
           // than the row already here is skipped (and not re-stamped).
           const existing = store.get(id);
-          if (!appendOnly && existing && String(row.updated_at) <= String(existing.updated_at)) continue;
+          if (
+            this.keepsNewerProduct &&
+            !appendOnly &&
+            existing &&
+            String(row.updated_at) <= String(existing.updated_at)
+          ) {
+            continue;
+          }
 
           store.set(id, this.stamp(row));
         }

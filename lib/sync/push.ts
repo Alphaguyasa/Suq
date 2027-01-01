@@ -110,8 +110,12 @@ export async function pushOnce(
       return { pushed: 0, remaining: true, error: message };
     }
 
-    // Confirmed success for this table — those rows are safe to forget.
-    await db.outbox.bulkDelete(entries.map((entry) => entry.id as number));
+    // Confirmed success for this table — those rows are safe to forget, and so
+    // is every older version of them that was waiting for its retry. Sent later,
+    // it put the old price back on the server.
+    await db.outbox.bulkDelete(
+      upToPushed(batch, table, entries).map((entry) => entry.id as number),
+    );
   }
 
   const remaining = (await db.outbox.count()) > 0;
@@ -129,6 +133,22 @@ export async function pushOnce(
  */
 function newestPerRow(entries: OutboxEntry[]): OutboxEntry[] {
   return [...new Map(entries.map((entry) => [entry.row_id, entry])).values()];
+}
+
+/**
+ * The queued versions of the rows just pushed, up to the version that went out.
+ * The batch starts at the oldest entry, so an older version is always in it; one
+ * queued after the pushed version still has to go.
+ */
+function upToPushed(
+  batch: OutboxEntry[],
+  table: SyncedTable,
+  pushed: OutboxEntry[],
+): OutboxEntry[] {
+  const newest = new Map(pushed.map((entry) => [entry.row_id, entry.id as number]));
+  return batch.filter(
+    (entry) => entry.table === table && (entry.id as number) <= (newest.get(entry.row_id) ?? -1),
+  );
 }
 
 /**
