@@ -40,19 +40,25 @@ export function formatDateTime(iso: string): string {
 }
 
 /**
+ * An amount that may not be there: null for an empty field and for one that
+ * cannot be read ("12OO"). Anything stored from such a field uses this, because
+ * nothing typed is not the same as zero birr.
+ */
+export function parseETBOrNull(input: string): number | null {
+  try {
+    return parseETB(input);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * parseETB for a field the cashier is still typing into: a half-finished "1."
- * yields 0 rather than throwing. Only for live input — anything being stored
- * must go through parseETB and deal with the error.
+ * yields 0 rather than throwing. Only for what is shown while typing; anything
+ * being stored must tell "nothing" from "zero" (parseETBOrNull, parseETB).
  */
 export function parseETBOrZero(input: string): number {
-  const trimmed = input.trim();
-  if (!trimmed) return 0;
-
-  try {
-    return parseETB(trimmed);
-  } catch {
-    return 0;
-  }
+  return parseETBOrNull(input) ?? 0;
 }
 
 /** Quantities are not money: show them plainly, trimming a pointless ".00". */

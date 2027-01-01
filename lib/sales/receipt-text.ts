@@ -56,7 +56,8 @@ export function receiptText({
   if (sale.discount !== 0) push(`${t.sell.discount}: -${formatETB(Math.abs(sale.discount))}`);
   push(`${t.sell.total}: ${formatETB(sale.total)} ${t.money.currency}`);
   push(`${t.receipt.paymentMethod}: ${t.payment[sale.payment_method]}`);
-  if (sale.cash_received !== null) {
+  // 0 is what older sales hold when nothing was typed; see components/Receipt.tsx.
+  if (sale.cash_received) {
     push(`${t.sell.received}: ${formatETB(sale.cash_received)}`);
     push(`${t.sell.change}: ${formatETB(sale.cash_received - sale.total)}`);
   }

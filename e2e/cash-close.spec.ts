@@ -35,6 +35,10 @@ test('offline, the drawer count is saved and still listed after a cold launch', 
   await expect(save, 'nothing counted yet').toBeDisabled();
   await expect(page.getByText(t.reports.countFirst)).toBeVisible();
 
+  // A letter O for a zero is not a drawer with nothing in it.
+  await page.getByLabel(t.reports.countedDrawer, { exact: true }).fill('64O');
+  await expect(save, 'a figure that cannot be read').toBeDisabled();
+
   await page.getByLabel(t.reports.openingFloat, { exact: true }).fill('500');
   await page.getByLabel(t.reports.countedDrawer, { exact: true }).fill('640');
   await save.click();

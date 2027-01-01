@@ -9,7 +9,7 @@ import { PaymentPanel } from '@/components/sell/PaymentPanel';
 import { ProductTile } from '@/components/sell/ProductTile';
 import { classifyWriteError, ensureDevice, productsRepo, salesRepo, stockRepo } from '@/lib/db';
 import type { PaymentMethod, Product, WriteFailure } from '@/lib/db';
-import { formatETB, parseETBOrZero } from '@/lib/format';
+import { formatETB, parseETBOrNull } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { saleHref } from '@/lib/routes';
 import { sameBarcode } from '@/lib/scan/camera';
@@ -178,8 +178,9 @@ export default function SellPage() {
         {
           method,
           discount: cart.totals.discount,
-          // Recorded so a reprint can still show the change given.
-          cash_received: method === 'cash' ? parseETBOrZero(received) : undefined,
+          // Recorded so a reprint can still show the change given. Left empty, as for
+          // exact cash, there is none: a zero here printed "Change -25.00".
+          cash_received: method === 'cash' ? (parseETBOrNull(received) ?? undefined) : undefined,
         },
       );
 

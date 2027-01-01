@@ -40,6 +40,9 @@ test('offline, a receipt is shared as text', async ({ context, page }) => {
   expect(text).toContain(`${t.receipt.cashier}: ${CASHIER.name}`);
   expect(text).toContain(PRODUCTS[0].name_am);
   expect(text).toContain(`${t.sell.total}: 145.00 ${t.money.currency}`);
+  // Exact cash: nobody typed an amount, so there is no "Change -145.00".
+  expect(text).not.toContain(t.sell.change);
+  await expect(page.locator('[data-print-sheet]')).not.toContainText(t.sell.change);
 });
 
 /**
