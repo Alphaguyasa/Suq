@@ -32,14 +32,11 @@ export async function addCashier(
   if (!isValidPin(pin)) throw new Error('A PIN must be exactly four digits.');
 
   /*
-   * Names are unique. Two identical entries on the lock screen are
+   * Names are unique (checked below). Two identical entries on the lock screen are
    * indistinguishable — you cannot tell which one you are tapping — so a
    * duplicate is never useful. It also stops the demo loader from stacking up
    * a second መሠረት every time it runs.
    */
-  const existing = await db.cashiers.where('name').equals(trimmed).first();
-  if (existing) throw new DuplicateCashierError(trimmed);
-
   const cashier: Cashier = {
     id: newId(),
     name: trimmed,
@@ -48,7 +45,12 @@ export async function addCashier(
     created_at: nowIso(),
   };
 
-  await db.cashiers.put(cashier);
+  // Checked and written in one transaction, so two taps cannot both pass the check.
+  await db.transaction('rw', db.cashiers, async () => {
+    const existing = await db.cashiers.where('name').equals(trimmed).first();
+    if (existing) throw new DuplicateCashierError(trimmed);
+    await db.cashiers.put(cashier);
+  });
   return cashier;
 }
 

@@ -52,6 +52,13 @@ describe('cashiers', () => {
     await expect(addCashier('ሰላም', '12')).rejects.toThrow();
   });
 
+  it('refuses the second of two adds at the same moment', async () => {
+    const results = await Promise.allSettled([addCashier('መሠረት', '1234'), addCashier('መሠረት', '1234')]);
+
+    expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(await listCashiers()).toHaveLength(1);
+  });
+
   it('refuses a duplicate name, so the lock screen never shows two of one person', async () => {
     await addCashier('መሠረት', '1234');
 

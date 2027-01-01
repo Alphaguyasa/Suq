@@ -16,7 +16,8 @@ export async function signIn(email: string, password: string): Promise<AuthUser>
 export async function signUp(email: string, password: string): Promise<AuthUser | null> {
   const { data, error } = await getSupabase().auth.signUp({ email, password });
   if (error) throw new AuthFailureError(classifyAuthError(error), error.message);
-  return data.user ? { id: data.user.id, email: data.user.email ?? null } : null;
+  // The user comes back either way; only a session means they are signed in.
+  return data.user && data.session ? { id: data.user.id, email: data.user.email ?? null } : null;
 }
 
 /**
