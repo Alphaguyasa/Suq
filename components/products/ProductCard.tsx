@@ -8,7 +8,8 @@ import { productHref } from '@/lib/routes';
 
 export function ProductCard({ product, onHand }: { product: Product; onHand: number }) {
   const t = useT();
-  const low = onHand <= product.reorder_level;
+  // Nobody restocks what is not on sale.
+  const low = product.is_active && onHand <= product.reorder_level;
 
   return (
     <Link
