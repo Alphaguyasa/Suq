@@ -131,11 +131,19 @@ function newestPerRow(entries: OutboxEntry[]): OutboxEntry[] {
   return [...new Map(entries.map((entry) => [entry.row_id, entry])).values()];
 }
 
+/**
+ * A try that lies in the future means the clock was ahead then and has been
+ * corrected since. A wrong date is itself a common reason for the push to fail
+ * (the phone refuses the server's certificate), so waiting for that moment to
+ * come round again kept every sale of the till off the server for as long as
+ * the clock had been ahead.
+ */
 function isReady(entry: OutboxEntry): boolean {
   if (entry.attempts === 0) return true;
 
   const lastTried = Date.parse(entry.last_tried_at ?? entry.created_at);
-  return Date.now() - lastTried >= backoffMs(entry.attempts);
+  const waited = Date.now() - lastTried;
+  return waited < 0 || waited >= backoffMs(entry.attempts);
 }
 
 async function recordFailure(

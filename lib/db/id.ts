@@ -11,3 +11,14 @@ export function newId(): string {
 export function nowIso(): string {
   return new Date().toISOString();
 }
+
+/**
+ * updated_at for an edit of a row last changed at `previous`: now, or just
+ * after `previous` if this till's clock is behind it. The higher updated_at
+ * wins on every other till, so an edit stamped earlier than the row it
+ * replaces would be ignored there, and the old price kept.
+ */
+export function nowAfter(previous: string | undefined): string {
+  const last = previous === undefined ? NaN : Date.parse(previous);
+  return last >= Date.now() ? new Date(last + 1).toISOString() : nowIso();
+}

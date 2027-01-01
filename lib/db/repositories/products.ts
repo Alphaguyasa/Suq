@@ -1,5 +1,5 @@
 import { getDevice } from '../device';
-import { newId, nowIso } from '../id';
+import { newId, nowAfter, nowIso } from '../id';
 import { priceChangeFor } from '../price-changes';
 import { db } from '../schema';
 import type { Product, Unit } from '../schema';
@@ -53,7 +53,7 @@ export async function upsert(input: ProductInput): Promise<Product> {
     sell_price: input.sell_price,
     reorder_level: input.reorder_level ?? existing?.reorder_level ?? 0,
     is_active: input.is_active ?? existing?.is_active ?? true,
-    updated_at: nowIso(),
+    updated_at: nowAfter(existing?.updated_at),
     deleted_at: existing?.deleted_at ?? null,
   };
 
@@ -136,7 +136,7 @@ export async function softDelete(id: string): Promise<Product> {
     ...existing,
     is_active: false,
     deleted_at: nowIso(),
-    updated_at: nowIso(),
+    updated_at: nowAfter(existing.updated_at),
   };
 
   await localWrite('products', deleted);

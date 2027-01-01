@@ -37,6 +37,21 @@ describe('products.upsert', () => {
     expect(edited.updated_at > created.updated_at).toBe(true);
     expect(await db.products.count()).toBe(1);
   });
+
+  it('an edit is newer than the row it replaces even when this clock is behind that row', async () => {
+    // Another till, or this one before its date was corrected, stamped the row in
+    // the future. An edit stamped "now" would lose on every other till.
+    const created = await seedProduct();
+    const ahead = new Date(Date.now() + 365 * 24 * 60 * 60_000).toISOString();
+    await db.products.update(created.id, { updated_at: ahead });
+
+    const edited = await productsRepo.upsert({ ...created, sell_price: 2600 });
+    expect(edited.updated_at > ahead).toBe(true);
+
+    const deleted = await productsRepo.softDelete(created.id);
+    expect(deleted.updated_at > edited.updated_at).toBe(true);
+    expect(Date.parse(deleted.deleted_at!)).toBeLessThan(Date.parse(ahead));
+  });
 });
 
 describe('products.search', () => {
