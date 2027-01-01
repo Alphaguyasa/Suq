@@ -194,9 +194,12 @@ export default function SellPage() {
     }
   }, [cart, focusSearch, method, received]);
 
-  /* Clearing the cart (Escape, or removing the last line) drops a stale error. */
+  /* Clearing the cart (Escape, or removing the last line) drops a stale error, and the
+     money that customer handed over: it would print as the next customer's change. */
   useEffect(() => {
-    if (cart.items.length === 0) setSaveError(undefined);
+    if (cart.items.length > 0) return;
+    setSaveError(undefined);
+    setReceived('');
   }, [cart.items.length]);
 
   useEffect(() => {
