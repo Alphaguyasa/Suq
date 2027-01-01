@@ -1,6 +1,6 @@
 'use client';
 
-import { onLocalWrite, salesRepo } from '@/lib/db';
+import { db, onLocalWrite, salesRepo } from '@/lib/db';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import type { SyncClient } from './client';
 import { supabaseSyncClient } from './client';
@@ -57,14 +57,14 @@ function online(): boolean {
 }
 
 /** Serialised: overlapping drains would double-send the same batch. */
-async function runSync(client: SyncClient, alsoPull: boolean): Promise<void> {
+async function runSync(client: SyncClient, alsoPull: boolean, retryNow = false): Promise<void> {
   if (inFlight) return inFlight;
   if (!online() || !state.authed) return;
 
   inFlight = (async () => {
     setState({ syncing: true });
     try {
-      const push = await drainOutbox(client);
+      const push = await drainOutbox(client, db, { retryNow });
 
       if (push.error) {
         setState({ lastError: push.error });
@@ -75,7 +75,10 @@ async function runSync(client: SyncClient, alsoPull: boolean): Promise<void> {
           // also voided. The reversal it writes goes out on the next push.
           await salesRepo.reconcileDuplicateVoids();
         }
-        setState({ lastSyncAt: new Date().toISOString(), lastError: null });
+        // Rows still waiting out a failed try are not synced. Saying so here took
+        // the reason off the screen and showed "last sync: now" between two tries,
+        // on a till the server was refusing everything from.
+        if (!push.remaining) setState({ lastSyncAt: new Date().toISOString(), lastError: null });
       }
     } catch (cause) {
       setState({ lastError: cause instanceof Error ? cause.message : String(cause) });
@@ -128,9 +131,11 @@ export function stopSyncEngine(): void {
   setState({ running: false, syncing: false });
 }
 
-/** The pill's "Sync now". */
+/** The pill's "Sync now": tries at once, whatever is still waiting for its next turn. */
 export async function syncNow(client: SyncClient = supabaseSyncClient()): Promise<void> {
-  await runSync(client, true);
+  // A round already under way may have skipped the waiting rows; let it finish first.
+  if (inFlight) await inFlight;
+  await runSync(client, true, true);
 }
 
 /** Test seam. */
