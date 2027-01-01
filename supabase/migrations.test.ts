@@ -348,3 +348,21 @@ describe('settings, cash closes and cost snapshot migration', { timeout: 30_000 
     expect(rows.map((row) => (row.cost_snapshot === null ? null : Number(row.cost_snapshot)))).toEqual([null, 2600]);
   });
 });
+
+// Why push sends each product once per request (lib/sync/push.ts).
+describe('one upsert naming the same product twice', () => {
+  it('is refused by Postgres as a whole', async () => {
+    const db = await database();
+    const row = (price: number, at: string) =>
+      `('00000000-0000-4000-8000-0000000000c1', '${SHOP}', 'Ambo', 'አምቦ', 'pcs', 2600, ${price}, '${at}')`;
+
+    await expect(
+      asMember(
+        db,
+        `insert into public.products (id, shop_id, name, name_am, unit, cost_price, sell_price, updated_at)
+         values ${row(3500, '2026-07-31T09:00:00Z')}, ${row(4000, '2026-07-31T09:01:00Z')}
+         on conflict (id) do update set sell_price = excluded.sell_price, updated_at = excluded.updated_at`,
+      ),
+    ).rejects.toThrow(/cannot affect row a second time/);
+  });
+});

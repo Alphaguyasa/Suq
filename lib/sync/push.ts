@@ -82,7 +82,7 @@ export async function pushOnce(
     try {
       await client.upsert(
         table,
-        entries.map((entry) => forWire(table, entry.payload)),
+        newestPerRow(entries).map((entry) => forWire(table, entry.payload)),
         APPEND_ONLY.has(table),
       );
     } catch (cause) {
@@ -116,6 +116,19 @@ export async function pushOnce(
 
   const remaining = (await db.outbox.count()) > 0;
   return { pushed: ready.length, remaining };
+}
+
+/**
+ * One entry per row, the latest. `entries` is in the order they were queued.
+ *
+ * A product added and then corrected before the till got online is in the outbox
+ * twice. Postgres refuses an upsert that names one row twice ("cannot affect row
+ * a second time"), and refuses all of it, so the same batch failed on every retry
+ * and nothing this till sold ever reached the server again. Each payload is the
+ * whole row, so the newest one alone says everything the older ones did.
+ */
+function newestPerRow(entries: OutboxEntry[]): OutboxEntry[] {
+  return [...new Map(entries.map((entry) => [entry.row_id, entry])).values()];
 }
 
 function isReady(entry: OutboxEntry): boolean {
