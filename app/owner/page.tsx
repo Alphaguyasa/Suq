@@ -28,7 +28,14 @@ export default function OwnerPage() {
   const load = useCallback(async () => {
     if (!isSupabaseConfigured()) return;
 
-    const user = await currentUser();
+    let user;
+    try {
+      user = await currentUser();
+    } catch (cause) {
+      // No network: what is on the screen stays, with the reason above it.
+      setError(cause instanceof Error ? cause.message : String(cause));
+      return;
+    }
     setSignedIn(user !== null);
     if (!user) return;
 
@@ -84,9 +91,12 @@ export default function OwnerPage() {
 
       <div className="flex flex-col gap-1 border-y border-rule py-4">
         <span className="ethiopic text-xs text-muted">{t.reports.netSales}</span>
-        <span className="num text-5xl leading-none font-semibold">{formatETB(net)}</span>
+        <span className="num text-5xl leading-none font-semibold">
+          {/* Not 0.00 before the first answer: that reads as a day without sales. */}
+          {sales === null ? '–' : formatETB(net)}
+        </span>
         <span className="num pt-1 text-xs text-muted">
-          {real.length} · {t.reports.transactions}
+          {sales === null ? '–' : real.length} · {t.reports.transactions}
         </span>
       </div>
 

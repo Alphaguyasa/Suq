@@ -126,4 +126,23 @@ describe('parseProductCsv: files from spreadsheets and our own export', () => {
       ["O'Brien tea", null],
     ]);
   });
+
+  const header = 'name,name_am,barcode,unit,cost_price,sell_price,reorder_level,opening_qty';
+
+  it('refuses a barcode the spreadsheet shortened, instead of merging products under it', () => {
+    const { products, errors } = parseProductCsv(
+      [header, 'Ambo,አምቦ,6.13E+12,pcs,26,35,0,0', 'Soap,ሳሙና,6.13E+12,pcs,10,15,0,0', 'Code 39,ኮድ,12E5,pcs,1,2,0,0'].join('\n'),
+    );
+    expect(errors).toEqual([
+      { code: 'badBarcode', row: 2, value: '6.13E+12' },
+      { code: 'badBarcode', row: 3, value: '6.13E+12' },
+    ]);
+    // A short code that only looks like one is a real barcode.
+    expect(products.map((product) => product.barcode)).toEqual(['12E5']);
+  });
+
+  it('counts blank lines, so a reported row is the row in the spreadsheet', () => {
+    const { errors } = parseProductCsv([header, '', '', 'Oil,ዘይት,222,l,abc,120,1,4'].join('\n'));
+    expect(errors).toEqual([{ code: 'badPrice', row: 4, column: 'cost_price', value: 'abc' }]);
+  });
 });

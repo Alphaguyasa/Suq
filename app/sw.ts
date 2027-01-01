@@ -3,7 +3,7 @@
 // for itself rather than widening the whole project's globals.
 import { defaultCache } from '@serwist/next/worker';
 import type { PrecacheEntry, SerwistGlobalConfig } from 'serwist';
-import { Serwist } from 'serwist';
+import { NetworkOnly, Serwist } from 'serwist';
 import { DETAIL_SHELLS } from '@/lib/routes';
 
 declare global {
@@ -28,6 +28,15 @@ const serwist: Serwist = new Serwist({
   clientsClaim: true,
   navigationPreload: true,
   runtimeCaching: [
+    /*
+     * Nothing from another origin is ever answered from a cache: here that is
+     * the shop's own server. The default rules keep such answers and hand them
+     * out again when a request fails or takes ten seconds. A pull would then
+     * apply an old page as if it were new and move its watermark past rows this
+     * till never saw, and the owner's page would show an hour-old day as now.
+     * The app's own files and fonts all come from its own origin.
+     */
+    { matcher: ({ sameOrigin }) => !sameOrigin, handler: new NetworkOnly() },
     /*
      * Receipts and products are one precached shell each, whatever the ?id=.
      * The precache only matches its exact URL, so without this a receipt
@@ -55,6 +64,12 @@ const serwist: Serwist = new Serwist({
       },
     ],
   },
+});
+
+// What earlier versions kept of the server's answers: sales and the signed-in
+// account, readable on the device even after a reset.
+self.addEventListener('activate', (event) => {
+  event.waitUntil(caches.delete('cross-origin'));
 });
 
 serwist.addEventListeners();

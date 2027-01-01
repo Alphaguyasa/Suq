@@ -5,6 +5,7 @@ import {
   NotAnOwnerError,
   addCashier,
   anyCashiers,
+  correctCashier,
   isOwner,
   isValidPin,
   listCashiers,
@@ -196,5 +197,22 @@ describe('setOwnerPin (ROADMAP item 43)', () => {
     const owner = await addCashier('አበበ', '1234', { owner: true });
     await expect(setOwnerPin(owner.id, '12')).rejects.toThrow();
     expect((await db.cashiers.get(owner.id))?.pin).toBe('1234');
+  });
+});
+
+describe('correctCashier', () => {
+  it('changes the name and PIN of the same cashier, who stays the owner', async () => {
+    const owner = await addCashier('አበበ', '1234', { owner: true });
+    await correctCashier(owner.id, 'አበበ ከበደ', '4321');
+    const all = await listCashiers();
+    expect(all).toEqual([{ ...owner, name: 'አበበ ከበደ', pin: '4321' }]);
+    // Saying the same thing twice is not a duplicate of oneself.
+    await expect(correctCashier(owner.id, 'አበበ ከበደ', '4321')).resolves.toBeDefined();
+  });
+
+  it('still refuses the name of somebody else', async () => {
+    const owner = await addCashier('አበበ', '1234', { owner: true });
+    await addCashier('ሰላም', '5678');
+    await expect(correctCashier(owner.id, 'ሰላም', '1234')).rejects.toBeInstanceOf(DuplicateCashierError);
   });
 });

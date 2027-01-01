@@ -183,3 +183,25 @@ describe('the stock the screens read', () => {
     expect((await stockRepo.cachedOnHandAll()).get('p-from-elsewhere')).toBe(12);
   });
 });
+
+describe('fractions of a kilo', () => {
+  it('add up without crumbs, and a matching count writes no adjustment', async () => {
+    const product = await seedProduct();
+    await stockRepo.openingStock({ productId: product.id, qty: 0.1 });
+    await stockRepo.restock({ productId: product.id, qty: 0.2 });
+
+    expect(await stockRepo.onHand(product.id)).toBe(0.3);
+    expect(await stockRepo.cachedOnHand(product.id)).toBe(0.3);
+    expect((await stockRepo.onHandAll()).get(product.id)).toBe(0.3);
+    expect(await stockRepo.adjust({ productId: product.id, countedQty: 0.3, reason: 'adjustment' })).toBeNull();
+    expect(await stockRepo.movementsFor(product.id)).toHaveLength(2);
+  });
+
+  it('sell out to exactly zero', async () => {
+    const product = await seedProduct();
+    await stockRepo.openingStock({ productId: product.id, qty: 0.3 });
+    await salesRepo.create([cartLine(product, 0.1)], { method: 'cash' });
+    await salesRepo.create([cartLine(product, 0.2)], { method: 'cash' });
+    expect(Object.is(await stockRepo.onHand(product.id), 0)).toBe(true);
+  });
+});

@@ -373,6 +373,8 @@ export const en: Dict = {
       empty: 'The file is empty',
       noNameColumn: 'Needs at least a "name" or "name_am" column',
       noName: (row: number) => `Row ${row}: no name`,
+      badBarcode: (row: number, value: string) =>
+        `Row ${row}: the spreadsheet shortened the barcode to "${value}". Set the barcode column to Text, enter it again and save the file again.`,
       badPrice: (row: number, column: string, value: string) =>
         `Row ${row}: ${column} "${value}" is not a price`,
       badQuantity: (row: number, column: string, value: string) =>

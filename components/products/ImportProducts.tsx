@@ -124,6 +124,8 @@ function csvErrorText(t: Dict, error: CsvError): string {
       return t.setup.csvErrors.noNameColumn;
     case 'noName':
       return t.setup.csvErrors.noName(error.row);
+    case 'badBarcode':
+      return t.setup.csvErrors.badBarcode(error.row, error.value);
     case 'badPrice':
       return t.setup.csvErrors.badPrice(error.row, error.column, error.value);
     case 'badQuantity':
