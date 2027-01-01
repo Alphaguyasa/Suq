@@ -113,6 +113,11 @@ export class FakeServer {
         this.upsertBatchSizes.push(rows.length);
         const store = this.tables[table];
 
+        // What Postgres says (21000) when one statement would update a row twice.
+        if (!appendOnly && new Set((rows as Row[]).map((row) => row.id)).size < rows.length) {
+          throw new Error(`${table}: ON CONFLICT DO UPDATE command cannot affect row a second time`);
+        }
+
         for (const row of rows as Row[]) {
           const id = row.id as string;
 

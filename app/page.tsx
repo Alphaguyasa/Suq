@@ -150,9 +150,17 @@ export default function SellPage() {
     return t.scan.unknown(code);
   }
 
-  const complete = useCallback(async () => {
-    if (cart.items.length === 0 || busy) return;
+  /*
+   * `busy` disables the button, but only from the next render. F4 held down, or
+   * a second tap while a slow phone is still rendering, runs this again with the
+   * same cart before that, and would ring the sale up twice.
+   */
+  const completing = useRef(false);
 
+  const complete = useCallback(async () => {
+    if (cart.items.length === 0 || completing.current) return;
+
+    completing.current = true;
     setBusy(true);
     setSaveError(undefined);
     try {
@@ -188,9 +196,10 @@ export default function SellPage() {
       setReceipt(undefined);
       setSaveError(classifyWriteError(cause));
     } finally {
+      completing.current = false;
       setBusy(false);
     }
-  }, [busy, cart, focusSearch, method, received]);
+  }, [cart, focusSearch, method, received]);
 
   /* Clearing the cart (Escape, or removing the last line) drops a stale error. */
   useEffect(() => {
@@ -210,7 +219,8 @@ export default function SellPage() {
         focusSearch();
       } else if (event.key === 'F4') {
         event.preventDefault();
-        void complete();
+        // Held down, the key repeats; one press is one sale.
+        if (!event.repeat) void complete();
       } else if (event.key === 'Escape') {
         event.preventDefault();
         cart.clear();

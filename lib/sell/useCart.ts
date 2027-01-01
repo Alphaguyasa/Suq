@@ -1,20 +1,12 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
-import type { Product, Unit } from '@/lib/db';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import type { Product } from '@/lib/db';
 import { parseETB } from '@/lib/format';
+import { EMPTY_CART, getCart, subscribeToCart, updateCart } from './cart-store';
+import type { CartItem, DiscountMode } from './cart-store';
 
-export interface CartItem {
-  product_id: string;
-  name_am: string;
-  name: string;
-  unit: Unit;
-  /** integer cents, snapshotted when the line was added */
-  unit_price: number;
-  qty: number;
-}
-
-export type DiscountMode = 'amount' | 'percent';
+export type { CartItem, DiscountMode } from './cart-store';
 
 export interface CartTotals {
   subtotal: number;
@@ -60,10 +52,26 @@ export function computeTotals(
   return { subtotal, discount, total: subtotal - discount };
 }
 
+/** Applies a change to the lines only. */
+function setItems(change: (items: CartItem[]) => CartItem[]): void {
+  updateCart((cart) => ({ ...cart, items: change(cart.items) }));
+}
+
 export function useCart() {
-  const [items, setItems] = useState<CartItem[]>([]);
-  const [discountMode, setDiscountMode] = useState<DiscountMode>('amount');
-  const [discountInput, setDiscountInput] = useState('');
+  // The server renders an empty cart; a kept one follows right after hydration.
+  const { items, discountMode, discountInput } = useSyncExternalStore(
+    subscribeToCart,
+    getCart,
+    () => EMPTY_CART,
+  );
+
+  const setDiscountMode = useCallback((mode: DiscountMode) => {
+    updateCart((cart) => ({ ...cart, discountMode: mode }));
+  }, []);
+
+  const setDiscountInput = useCallback((input: string) => {
+    updateCart((cart) => ({ ...cart, discountInput: input }));
+  }, []);
 
   /** Same product twice becomes one line with a bigger qty — and so one movement. */
   const add = useCallback((product: Product, qty = 1) => {
@@ -104,8 +112,7 @@ export function useCart() {
   }, []);
 
   const clear = useCallback(() => {
-    setItems([]);
-    setDiscountInput('');
+    updateCart((cart) => ({ ...cart, items: [], discountInput: '' }));
   }, []);
 
   const totals = useMemo<CartTotals>(

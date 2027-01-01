@@ -234,6 +234,32 @@ describe('2. interrupted push', () => {
 
 /* ------------------------------------------------------------------ 3 ---- */
 
+describe('2b. a product edited more than once before the till syncs', () => {
+  it('sends the newest version once, and clears every queued edit', async () => {
+    const server = new FakeServer();
+    const till = await replica('suq-edited-twice', 'A1');
+    const product = makeProduct();
+
+    // Added, its price corrected, then renamed: all offline, all in one batch.
+    await localWrite('products', product, till.db);
+    await localWrite('products', { ...product, sell_price: 4000, updated_at: '2026-07-31T09:01:00.000Z' }, till.db);
+    await localWrite(
+      'products',
+      { ...product, sell_price: 4000, name: 'Ambo 1L', updated_at: '2026-07-31T09:02:00.000Z' },
+      till.db,
+    );
+    // And sold: a refused product batch holds every sale behind it back.
+    await sellOn(till, { productId: product.id, qty: 1, unitPrice: 4000 });
+
+    const result = await drainOutbox(server.client(), till.db);
+
+    expect(result.error).toBeUndefined();
+    expect(await till.db.outbox.count()).toBe(0);
+    expect(server.rows('products')).toEqual([expect.objectContaining({ name: 'Ambo 1L', sell_price: 4000 })]);
+    expect(server.count('sales')).toBe(1);
+  });
+});
+
 describe('3. clock skew', () => {
   it('skips no rows when the tablet clock runs ahead of the server', async () => {
     const server = new FakeServer();
