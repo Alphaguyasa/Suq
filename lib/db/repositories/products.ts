@@ -1,3 +1,4 @@
+import { productMatcher } from '../../search';
 import { getDevice } from '../device';
 import { newId, nowAfter, nowIso } from '../id';
 import { priceChangeFor } from '../price-changes';
@@ -109,20 +110,12 @@ export async function list(options: ListOptions = {}): Promise<Product[]> {
  * one item, not a result set.
  */
 export async function search(term: string, options: ListOptions = {}): Promise<Product[]> {
-  const needle = term.trim().toLowerCase();
-  if (!needle) return list(options);
+  if (!term.trim()) return list(options);
 
   const scanned = await getByBarcode(term);
   if (scanned) return [scanned];
 
-  const products = await list(options);
-
-  return products.filter(
-    (product) =>
-      product.name.toLowerCase().includes(needle) ||
-      product.name_am.toLowerCase().includes(needle) ||
-      (product.barcode?.toLowerCase().includes(needle) ?? false),
-  );
+  return (await list(options)).filter(productMatcher(term));
 }
 
 /** Soft delete only. The row stays so the tombstone can replicate. */
