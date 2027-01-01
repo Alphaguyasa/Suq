@@ -8,7 +8,7 @@ import { Field, NumberInput, Select, TextInput } from '@/components/ui/Field';
 import { CameraScan } from '@/components/scan/CameraScan';
 import { useOwnerApproval } from '@/components/ui/OwnerApproval';
 import { SaveError } from '@/components/ui/SaveError';
-import { classifyWriteError, ensureDevice, productsRepo, stockRepo } from '@/lib/db';
+import { classifyWriteError, db, ensureDevice, productsRepo, stockRepo } from '@/lib/db';
 import type { Product, Unit, WriteFailure } from '@/lib/db';
 import { formatETB, parseETB } from '@/lib/format';
 import { useBilingual } from '@/lib/i18n';
@@ -161,7 +161,7 @@ export function ProductForm({ product }: { product?: Product }) {
 
       await ensureDevice();
 
-      const saved = await productsRepo.upsert({
+      const input = {
         id: product?.id,
         name: values.name.trim(),
         name_am: values.name_am.trim(),
@@ -171,19 +171,29 @@ export function ProductForm({ product }: { product?: Product }) {
         sell_price: sell,
         reorder_level: reorder,
         is_active: values.is_active,
-      });
+      };
 
-      // Opening stock is a movement with reason 'opening'. It does not set a
-      // quantity field, because there isn't one.
       if (isNew && opening > 0) {
-        await stockRepo.openingStock({ productId: saved.id, qty: opening });
+        // Opening stock is a movement with reason 'opening'. It does not set a
+        // quantity field, because there isn't one. Product and movement are kept
+        // together or not at all: a product kept without its stock was added a
+        // second time by the next tap on save.
+        await db.transaction(
+          'rw',
+          [db.device_meta, db.products, db.stock_movements, db.stock_cache, db.outbox],
+          async () => {
+            const saved = await productsRepo.upsert(input);
+            await stockRepo.openingStock({ productId: saved.id, qty: opening });
+          },
+        );
+      } else {
+        await productsRepo.upsert(input);
       }
 
       router.push('/products');
     } catch (cause) {
       // The form keeps what was typed, so the owner frees space and taps save
-      // again. A product saved without its opening stock is still listed and
-      // can be restocked from its stock page.
+      // again.
       console.error('[products] not saved', cause);
       setSaveError(classifyWriteError(cause));
     } finally {
