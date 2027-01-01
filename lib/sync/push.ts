@@ -50,6 +50,11 @@ export interface PushResult {
   error?: string;
 }
 
+export interface PushOptions {
+  /** Somebody asked for it: rows waiting out a failed try go now too. */
+  retryNow?: boolean;
+}
+
 /**
  * Drain one batch.
  *
@@ -61,11 +66,12 @@ export interface PushResult {
 export async function pushOnce(
   client: SyncClient,
   db: SuqDatabase = defaultDb,
+  { retryNow = false }: PushOptions = {},
 ): Promise<PushResult> {
   const batch = await db.outbox.orderBy('id').limit(PUSH_BATCH_SIZE).toArray();
   if (batch.length === 0) return { pushed: 0, remaining: false };
 
-  const ready = batch.filter(isReady);
+  const ready = retryNow ? batch : batch.filter(isReady);
   if (ready.length === 0) return { pushed: 0, remaining: true };
 
   const byTable = new Map<SyncedTable, OutboxEntry[]>();
@@ -188,12 +194,12 @@ async function recordFailure(
 export async function drainOutbox(
   client: SyncClient,
   db: SuqDatabase = defaultDb,
-  maxBatches = 100,
+  { maxBatches = 100, ...options }: PushOptions & { maxBatches?: number } = {},
 ): Promise<PushResult> {
   let pushed = 0;
 
   for (let i = 0; i < maxBatches; i += 1) {
-    const result = await pushOnce(client, db);
+    const result = await pushOnce(client, db, options);
     pushed += result.pushed;
 
     if (result.error) return { ...result, pushed };
