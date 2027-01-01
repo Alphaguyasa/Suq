@@ -176,6 +176,31 @@ describe('2. interrupted push', () => {
     expect(server.count('products')).toBe(1);
   });
 
+  it('goes on as soon as a clock that was ahead has been corrected', async () => {
+    // With the date a year ahead the phone refuses the server's certificate, so
+    // the push fails. Once the date is right, the next push must not wait a year.
+    const server = new FakeServer();
+    const client = server.client();
+    const a = await replica('suq-clock-ahead', 'A1');
+    const product = makeProduct();
+    await localWrite('products', product, a.db);
+    await sellOn(a, { productId: product.id, qty: 1 });
+
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 365 * 24 * 60 * 60_000 });
+    try {
+      server.failUpsertsRemaining = 1;
+      expect((await drainOutbox(client, a.db)).error).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+
+    const resumed = await drainOutbox(client, a.db);
+
+    expect(resumed.error).toBeUndefined();
+    expect(await a.db.outbox.count()).toBe(0);
+    expect(server.count('sales')).toBe(1);
+  });
+
   it('never lands a child row in the cloud without its parent sale', async () => {
     // Regression, found rehearsing step 5 against the real project.
     //
