@@ -6,6 +6,7 @@ import type { Sale } from '@/lib/db';
 import { formatDateTime, formatETB } from '@/lib/format';
 import { useVisiblePolling } from '@/lib/hooks/useVisiblePolling';
 import { useT } from '@/lib/i18n';
+import { effectiveSales, voidedSaleIds } from '@/lib/reports/compute';
 import { currentUser } from '@/lib/supabase/auth';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase/client';
 import { SyncErrorMessage } from '@/components/ui/SyncErrorMessage';
@@ -80,7 +81,8 @@ export default function OwnerPage() {
   }
 
   const net = (sales ?? []).reduce((sum, sale) => sum + sale.total, 0);
-  const real = (sales ?? []).filter((sale) => sale.voids_sale_id === null);
+  // Counted as in the till's own report: a voided sale is not a sale.
+  const real = effectiveSales(sales ?? [], voidedSaleIds(sales ?? []));
 
   return (
     <div className="flex flex-col gap-6">

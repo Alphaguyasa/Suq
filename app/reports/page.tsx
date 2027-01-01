@@ -62,6 +62,11 @@ export default function ReportsPage() {
   }, [period]);
   const inPrior = useLiveQuery(() => salesRepo.between(prior.from, prior.to), [prior]) ?? EMPTY;
   const products = useLiveQuery(() => productsRepo.list(), []);
+  // Also products no longer sold: what they cost still counts for what they sold.
+  const everyProduct = useLiveQuery(
+    () => productsRepo.list({ includeInactive: true, includeDeleted: true }),
+    [],
+  );
   const onHand = useLiveQuery(() => stockRepo.cachedOnHandAll(), []);
   const settings = useLiveQuery(() => getSettings(), []);
 
@@ -69,8 +74,8 @@ export default function ReportsPage() {
   const periodItems = current?.items ?? EMPTY_ITEMS;
 
   const costByProduct = useMemo(
-    () => new Map((products ?? []).map((product) => [product.id, product.cost_price])),
-    [products],
+    () => new Map((everyProduct ?? []).map((product) => [product.id, product.cost_price])),
+    [everyProduct],
   );
 
   const summary = useMemo(
