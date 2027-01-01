@@ -374,6 +374,8 @@ export const am = {
       empty: 'ፋይሉ ባዶ ነው',
       noNameColumn: 'ቢያንስ "name" ወይም "name_am" ዓምድ ያስፈልጋል',
       noName: (row: number) => `ረድፍ ${row}፦ ስም የለም`,
+      badBarcode: (row: number, value: string) =>
+        `ረድፍ ${row}፦ ፋይሉ ሲቀመጥ ባርኮዱ ወደ "${value}" አጥሯል። የባርኮድ ዓምዱን Text አድርገው ባርኮዱን እንደገና ያስገቡ፣ ፋይሉንም እንደገና ያስቀምጡ።`,
       badPrice: (row: number, column: string, value: string) =>
         `ረድፍ ${row}፦ ${column} "${value}" ትክክለኛ ዋጋ አይደለም`,
       badQuantity: (row: number, column: string, value: string) =>

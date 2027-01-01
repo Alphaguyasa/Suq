@@ -11,6 +11,7 @@ import { SaveError } from '@/components/ui/SaveError';
 import {
   addCashier,
   classifyWriteError,
+  correctCashier,
   db,
   DuplicateCashierError,
   ensureDevice,
@@ -22,7 +23,7 @@ import {
   suggestDevicePrefix,
   updateSettings,
 } from '@/lib/db';
-import type { WriteFailure } from '@/lib/db';
+import type { Cashier, WriteFailure } from '@/lib/db';
 import { RestoreError, canRestore, parseBackup, restoreBackup } from '@/lib/backup/restore';
 import type { RestoreErrorCode, RestoreSummary } from '@/lib/backup/restore';
 import { useBilingual } from '@/lib/i18n';
@@ -48,6 +49,8 @@ export default function SetupPage() {
   const [prefix, setPrefix] = useState('');
   const [cashierName, setCashierName] = useState('');
   const [pin, setPin] = useState('');
+  /* The owner added in step 3, so that Back and Next correct them instead of adding another. */
+  const [owner, setOwner] = useState<Cashier>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   /* The double-tap guard. `busy` drives the disabled button, but a state value
@@ -147,7 +150,11 @@ export default function SetupPage() {
          recorded no cashier at all. */
       // Whoever sets the till up is the owner: voids, price edits and a reset
       // need their PIN (ROADMAP item 32).
-      await unlockAs(await addCashier(cashierName, pin, { owner: true }));
+      const saved = owner
+        ? await correctCashier(owner.id, cashierName, pin)
+        : await addCashier(cashierName, pin, { owner: true });
+      setOwner(saved);
+      await unlockAs(saved);
       return setStep(4);
     }
 

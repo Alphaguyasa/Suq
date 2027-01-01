@@ -53,9 +53,20 @@ export function makeMovement(
   };
 }
 
+/**
+ * Kilos and litres are fractions, and adding them up leaves crumbs: 0.1 + 0.2
+ * is 0.30000000000000004. Without this a shelf counted at exactly what the
+ * till shows still wrote an adjustment of "-0", and a product at its reorder
+ * level could read as above or below it. A millionth is far finer than a scale.
+ */
+export function withoutCrumbs(qty: number): number {
+  // `+ 0` turns -0 into 0.
+  return Math.round(qty * 1_000_000) / 1_000_000 + 0;
+}
+
 export async function onHand(productId: string): Promise<number> {
   const movements = await db.stock_movements.where('product_id').equals(productId).toArray();
-  return movements.reduce((sum, movement) => sum + movement.qty_delta, 0);
+  return withoutCrumbs(movements.reduce((sum, movement) => sum + movement.qty_delta, 0));
 }
 
 export async function onHandAll(): Promise<Map<string, number>> {
@@ -65,6 +76,7 @@ export async function onHandAll(): Promise<Map<string, number>> {
     totals.set(movement.product_id, (totals.get(movement.product_id) ?? 0) + movement.qty_delta);
   });
 
+  for (const [id, total] of totals) totals.set(id, withoutCrumbs(total));
   return totals;
 }
 
@@ -109,7 +121,7 @@ export async function recomputeCacheFor(
       .each((movement) => {
         on_hand += movement.qty_delta;
       });
-    await database.stock_cache.put({ product_id, on_hand, computed_at });
+    await database.stock_cache.put({ product_id, on_hand: withoutCrumbs(on_hand), computed_at });
   }
 }
 
@@ -200,7 +212,7 @@ export async function adjust(input: {
   assertQuantity(input.countedQty, 'counted qty');
 
   const current = await onHand(input.productId);
-  const delta = input.countedQty - current;
+  const delta = withoutCrumbs(input.countedQty - current);
 
   if (delta === 0) return null;
 

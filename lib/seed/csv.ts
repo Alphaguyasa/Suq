@@ -23,6 +23,7 @@ export type CsvError =
   | { code: 'empty' }
   | { code: 'noNameColumn' }
   | { code: 'noName'; row: number }
+  | { code: 'badBarcode'; row: number; value: string }
   | { code: 'badPrice' | 'badQuantity'; row: number; column: string; value: string };
 
 export interface CsvParseResult {
@@ -102,6 +103,19 @@ function toQuantity(raw: string, label: string, row: number): number {
 }
 
 /*
+ * A spreadsheet shows a 13-digit barcode as 6.29E+12 and saves it that way in
+ * a CSV. The digits are gone, and every barcode of one maker becomes the same
+ * text, so all but the first product were skipped as already on the till.
+ */
+const SHORTENED_NUMBER = /^\d([.,]\d+)?E\+\d{1,2}$/i;
+
+function toBarcode(raw: string, row: number): string | null {
+  const value = unguard(raw);
+  if (SHORTENED_NUMBER.test(value)) throw new CsvRowError({ code: 'badBarcode', row, value });
+  return value || null;
+}
+
+/*
  * Undo the formula guard our own exports add (lib/backup/export.ts): a text
  * cell starting with =, +, -, @, tab or CR is written with a leading
  * apostrophe so a spreadsheet does not run it. Without this, a product named
@@ -122,12 +136,13 @@ export function parseProductCsv(text: string): CsvParseResult {
   const lines = text
     .replace(/^\uFEFF/, '')
     .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
+    // Numbered before blank lines go, so "row 12" is row 12 in the spreadsheet.
+    .map((line, at) => ({ text: line.trim(), row: at + 1 }))
+    .filter((line) => line.text.length > 0);
 
   if (lines.length === 0) return { products: [], errors: [{ code: 'empty' }] };
 
-  const header = splitCsvLine(lines[0] as string).map((column) => column.toLowerCase());
+  const header = splitCsvLine(lines[0]!.text).map((column) => column.toLowerCase());
   const index = (name: string) => header.indexOf(name);
 
   const nameAt = index('name');
@@ -147,10 +162,9 @@ export function parseProductCsv(text: string): CsvParseResult {
   const products: CsvProduct[] = [];
   const errors: CsvError[] = [];
 
-  for (let i = 1; i < lines.length; i += 1) {
-    const fields = splitCsvLine(lines[i] as string);
+  for (const { text: line, row: rowNumber } of lines.slice(1)) {
+    const fields = splitCsvLine(line);
     const at = (position: number) => (position === -1 ? '' : (fields[position] ?? ''));
-    const rowNumber = i + 1;
 
     try {
       const name = unguard(at(nameAt));
@@ -170,7 +184,7 @@ export function parseProductCsv(text: string): CsvParseResult {
         // renders blank on a receipt.
         name: name || nameAm,
         name_am: nameAm || name,
-        barcode: unguard(at(barcodeAt)) || null,
+        barcode: toBarcode(at(barcodeAt), rowNumber),
         unit,
         cost_price: toCents(at(costAt), 'cost_price', rowNumber),
         sell_price: toCents(at(sellAt), 'sell_price', rowNumber),

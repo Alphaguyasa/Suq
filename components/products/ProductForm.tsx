@@ -46,6 +46,10 @@ export function ProductForm({ product }: { product?: Product }) {
   });
   const [errors, setErrors] = useState<Partial<Record<keyof FormValues, string>>>({});
   const [saving, setSaving] = useState(false);
+  /* `saving` only disables the button once the barcode check is back. A second tap
+     in between passed the same check and saved the product, and its opening stock,
+     twice. */
+  const inFlight = useRef(false);
   const [saveError, setSaveError] = useState<WriteFailure>();
   const owner = useOwnerApproval('f-owner-pin');
 
@@ -82,6 +86,16 @@ export function ProductForm({ product }: { product?: Product }) {
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (inFlight.current) return;
+    inFlight.current = true;
+    try {
+      await save();
+    } finally {
+      inFlight.current = false;
+    }
+  }
+
+  async function save() {
     setSaveError(undefined);
 
     const found: Partial<Record<keyof FormValues, string>> = {};

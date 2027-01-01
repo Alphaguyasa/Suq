@@ -35,8 +35,16 @@ export async function signOut(): Promise<void> {
   await auth.signOut({ scope: 'local' }).catch(() => undefined);
 }
 
+/**
+ * Null means nobody is signed in. No network is not that: it throws, because the
+ * owner's page took one dropped request for a sign-out and replaced the day's
+ * sales with a sign-in button.
+ */
 export async function currentUser(): Promise<AuthUser | null> {
-  const { data } = await getSupabase().auth.getUser();
+  const { data, error } = await getSupabase().auth.getUser();
+  if (error && classifyAuthError(error) === 'network') {
+    throw new AuthFailureError('network', error.message);
+  }
   return data.user ? { id: data.user.id, email: data.user.email ?? null } : null;
 }
 

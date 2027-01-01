@@ -52,6 +52,28 @@ export async function addCashier(
   return cashier;
 }
 
+/**
+ * Correct a cashier's name and PIN. Setup uses it when the owner goes back a
+ * step: adding them again was refused as a duplicate, and another name left the
+ * till with two owners.
+ */
+export async function correctCashier(id: string, name: string, pin: string): Promise<Cashier> {
+  const trimmed = name.trim();
+  if (!trimmed) throw new Error('A cashier needs a name.');
+  if (!isValidPin(pin)) throw new Error('A PIN must be exactly four digits.');
+
+  return db.transaction('rw', db.cashiers, async () => {
+    const current = await db.cashiers.get(id);
+    if (!current) throw new Error('That cashier is no longer on this till.');
+    const sameName = await db.cashiers.where('name').equals(trimmed).toArray();
+    if (sameName.some((other) => other.id !== id)) throw new DuplicateCashierError(trimmed);
+
+    const corrected: Cashier = { ...current, name: trimmed, pin };
+    await db.cashiers.put(corrected);
+    return corrected;
+  });
+}
+
 export class LastOwnerError extends Error {
   constructor() {
     super('The last owner cannot be removed.');
