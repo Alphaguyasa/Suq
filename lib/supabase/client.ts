@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { fetchInTime } from './fetch-in-time';
 
 /**
  * The browser client. Anon/publishable key ONLY.
@@ -75,6 +76,7 @@ export function getSupabase(): SupabaseClient {
     auth: { persistSession: true, autoRefreshToken: true },
     // The till is offline most of the time; realtime would just churn.
     realtime: { params: { eventsPerSecond: 1 } },
+    global: { fetch: fetchInTime },
   });
 
   return client;
@@ -95,5 +97,6 @@ export function createVerificationClient(): SupabaseClient {
       detectSessionInUrl: false,
       storageKey: 'suq-owner-check',
     },
+    global: { fetch: fetchInTime },
   });
 }
