@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeTotals } from './useCart';
+import { computeTotals, isDiscountUnread } from './useCart';
 import type { CartItem } from './useCart';
 
 function line(unit_price: number, qty: number): CartItem {
@@ -39,9 +39,24 @@ describe('computeTotals', () => {
   });
 
   it('treats a half-typed discount as zero rather than blowing up the total', () => {
-    for (const partial of ['1.', '.', '-', 'abc', '1.234']) {
+    for (const partial of ['.', '-', 'abc', '1.234', '12,50']) {
       const totals = computeTotals([line(3500, 1)], 'amount', partial);
       expect(totals.total, partial).toBe(3500);
+    }
+  });
+
+  it('counts "10." as ten birr, also before the next digit', () => {
+    expect(computeTotals([line(3500, 1)], 'amount', '10.').total).toBe(2500);
+  });
+
+  it('marks a discount that is typed but not given', () => {
+    for (const typed of ['12,50', '-5', 'abc']) {
+      expect(isDiscountUnread('amount', typed), typed).toBe(true);
+      expect(isDiscountUnread('percent', typed), typed).toBe(true);
+    }
+    for (const typed of ['', ' ', '10', '10.', '2.5']) {
+      expect(isDiscountUnread('amount', typed), typed).toBe(false);
+      expect(isDiscountUnread('percent', typed), typed).toBe(false);
     }
   });
 

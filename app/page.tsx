@@ -9,7 +9,7 @@ import { PaymentPanel } from '@/components/sell/PaymentPanel';
 import { ProductTile } from '@/components/sell/ProductTile';
 import { classifyWriteError, ensureDevice, productsRepo, salesRepo, stockRepo } from '@/lib/db';
 import type { PaymentMethod, Product, WriteFailure } from '@/lib/db';
-import { formatETB, parseETBOrNull } from '@/lib/format';
+import { formatETB, parseTypedETB } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { saleHref } from '@/lib/routes';
 import { sameBarcode } from '@/lib/scan/camera';
@@ -180,7 +180,7 @@ export default function SellPage() {
           discount: cart.totals.discount,
           // Recorded so a reprint can still show the change given. Left empty, as for
           // exact cash, there is none: a zero here printed "Change -25.00".
-          cash_received: method === 'cash' ? (parseETBOrNull(received) ?? undefined) : undefined,
+          cash_received: method === 'cash' ? (parseTypedETB(received) ?? undefined) : undefined,
         },
       );
 
@@ -358,7 +358,8 @@ export default function SellPage() {
                 onChange={(event) => cart.setDiscountInput(event.target.value)}
                 aria-label={t.sell.discount}
                 placeholder="0"
-                className="num min-h-touch w-24 rounded-lg border border-rule bg-paper px-3 text-right text-lg"
+                aria-invalid={cart.discountUnread || undefined}
+                className="num min-h-touch w-24 rounded-lg border border-rule bg-paper px-3 text-right text-lg aria-invalid:border-2 aria-invalid:border-ochre"
               />
             </div>
           </div>
