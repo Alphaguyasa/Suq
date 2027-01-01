@@ -55,9 +55,16 @@ export function isDiscountUnread(mode: DiscountMode, input: string): boolean {
   return input.trim() !== '' && !(Number(input) >= 0);
 }
 
-/** Applies a change to the lines only. */
+/**
+ * Applies a change to the lines. Taking the last one off ends that sale, so its
+ * discount goes with it and is not given to the next customer.
+ */
 function setItems(change: (items: CartItem[]) => CartItem[]): void {
-  updateCart((cart) => ({ ...cart, items: change(cart.items) }));
+  updateCart((cart) => {
+    const items = change(cart.items);
+    const ended = items.length === 0 && cart.items.length > 0;
+    return { ...cart, items, discountInput: ended ? '' : cart.discountInput };
+  });
 }
 
 export function useCart() {
