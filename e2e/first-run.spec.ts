@@ -17,6 +17,18 @@ test('the owner sees the shop from a phone that is not a till', async ({ context
   await page.waitForURL('**/setup');
 });
 
+test('a setup that was interrupted goes on, with what was entered', async ({ page }) => {
+  await page.goto('/setup');
+  await page.locator('#s-name-am').fill('የኔ ሱቅ');
+  await page.getByRole('button', { name: t.setup.next }).click();
+  await expect(page.locator('#s-prefix')).toBeVisible();
+
+  // The app is closed here, before there is an owner PIN or a receipt code.
+  await page.goto('/');
+  await page.waitForURL('**/setup');
+  await expect(page.locator('#s-name-am')).toHaveValue('የኔ ሱቅ');
+});
+
 test('a phone that is not signed in can sign in, and keeps what was typed early', async ({ page }) => {
   let arrive = () => undefined as void;
   const arrived = new Promise<void>((resolve) => (arrive = resolve));

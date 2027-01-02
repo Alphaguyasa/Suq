@@ -11,22 +11,23 @@ import { getSettings } from './settings';
 const WITHOUT_A_TILL = ['/setup', '/signin', '/owner', '/offline'];
 
 /**
- * Whether this device has still to go through the till's first-run setup: no
- * shop name, no cashier, and nothing of its own in it, so a device that was
- * seeded for a demo or is in the middle of trading is never interrupted.
+ * Whether this device has still to go through the till's first-run setup, or to
+ * finish it. A till with a cashier is set up, and one that has sold anything is
+ * in the middle of trading and is never interrupted.
  *
- * Once the device has pulled, products and sales say nothing about it any more:
- * they are the shop's. What it sold itself shows in its receipt counter.
+ * A shop name alone is a setup somebody was called away from: step 1 saves it,
+ * and the till then opened with no owner PIN and with the receipt code every
+ * such till gets, "A1". Products and sales say nothing once the device has
+ * pulled, they are the shop's. Before that they are a demo's.
  */
 export async function needsSetup(pathname: string): Promise<boolean> {
   if (WITHOUT_A_TILL.includes(pathname)) return false;
 
-  const settings = await getSettings();
-  if (settings.shop_name || settings.shop_name_am) return false;
   if (await anyCashiers()) return false;
-
   const device = await db.device_meta.get(DEVICE_META_ID);
   if (device?.receipt_counter) return false;
-  if (device?.last_pull_at) return true;
+
+  const settings = await getSettings();
+  if (device?.last_pull_at || settings.shop_name || settings.shop_name_am) return true;
   return (await db.sales.count()) === 0 && (await db.products.count()) === 0;
 }
