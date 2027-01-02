@@ -46,6 +46,17 @@ describe('lock', () => {
     expect(sessionStorage.getItem(SESSION_KEY)).toBeNull();
   });
 
+  it('locks again when the clock was ahead at the last tap and has been corrected', async () => {
+    const cashier = await addCashier('Abebe', '1234');
+    await unlockAs(cashier);
+    const ahead = { cashierId: cashier.id, at: Date.now() + 24 * 60 * 60 * 1000 };
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(ahead));
+
+    resetLockState();
+    await initialiseLock();
+    expect(lockState().locked).toBe(true);
+  });
+
   it('locks again if the remembered cashier was removed', async () => {
     // Almaz is the owner; the last owner cannot be removed (ROADMAP item 32).
     await addCashier('Almaz', '5678', { owner: true });
@@ -97,6 +108,14 @@ describe('idle lock on a phone that was asleep', () => {
   it('locks when the screen comes back', async () => {
     const stop = await unlockedTill();
     sleep(IDLE_TIMEOUT_MS + 1);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.waitFor(() => expect(lockState().locked).toBe(true));
+    stop();
+  });
+
+  it('locks when the screen comes back to a clock that was set back', async () => {
+    const stop = await unlockedTill();
+    sleep(-60 * 60 * 1000);
     document.dispatchEvent(new Event('visibilitychange'));
     await vi.waitFor(() => expect(lockState().locked).toBe(true));
     stop();
