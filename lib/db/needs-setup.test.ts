@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { addCashier, db, ensureDevice, needsSetup, productsRepo, setLastPullAt } from '@/lib/db';
+import { addCashier, db, ensureDevice, needsSetup, productsRepo, setLastPullAt, updateSettings } from '@/lib/db';
 import { DEVICE_META_ID } from './device';
 
 beforeEach(async () => {
@@ -28,6 +28,14 @@ describe('needsSetup', () => {
     expect(await needsSetup('/')).toBe(false);
     await db.products.clear();
     await addCashier('Abebe', '1234');
+    expect(await needsSetup('/')).toBe(false);
+  });
+
+  it('goes on with a setup that was interrupted, but not once the till has sold', async () => {
+    await updateSettings({ shop_name_am: 'የኔ ሱቅ' });
+    expect(await needsSetup('/')).toBe(true);
+
+    await db.device_meta.update(DEVICE_META_ID, { receipt_counter: 1 });
     expect(await needsSetup('/')).toBe(false);
   });
 

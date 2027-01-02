@@ -87,6 +87,18 @@ export default function SetupPage() {
     setPrefix((current) => current || suggestDevicePrefix());
   }, []);
 
+  // Back after an interruption: what step 1 saved is still there.
+  useEffect(() => {
+    void getSettings()
+      .then((saved) => {
+        setShopNameAm((current) => current || saved.shop_name_am);
+        setShopName((current) => current || saved.shop_name);
+        setPhone((current) => current || saved.phone);
+        setAddress((current) => current || saved.address);
+      })
+      .catch(() => undefined);
+  }, []);
+
   useEffect(() => {
     void canRestore()
       .then(setRestoreOffered)
