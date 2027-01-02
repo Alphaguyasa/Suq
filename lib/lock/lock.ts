@@ -50,6 +50,14 @@ interface UnlockedSession {
   at: number;
 }
 
+/**
+ * True when too long has passed since `at`, or when nobody can say how long. A
+ * time well in the future means the clock has been set back since. Counted as
+ * "just now", it kept the till open without a PIN until that time came round
+ * again. A few seconds either way is the phone correcting itself.
+ */
+const idleSince = (at: number): boolean => Math.abs(Date.now() - at) >= IDLE_TIMEOUT_MS;
+
 function readSession(): UnlockedSession | null {
   try {
     const raw = sessionStorage.getItem(SESSION_KEY);
@@ -102,7 +110,7 @@ export async function initialiseLock(): Promise<void> {
 
   // Same tab, recently active, and the cashier still exists: carry on.
   const session = readSession();
-  if (session && Date.now() - session.at < IDLE_TIMEOUT_MS) {
+  if (session && !idleSince(session.at)) {
     const cashier = await db.cashiers.get(session.cashierId);
     if (cashier) {
       setState({ cashier, locked: false, ready: true });
@@ -157,7 +165,7 @@ export function useIdleLock(enabled: boolean): void {
     let timer: ReturnType<typeof setTimeout>;
     let lastActivity = Date.now();
 
-    const sleptThrough = () => Date.now() - lastActivity >= IDLE_TIMEOUT_MS;
+    const sleptThrough = () => idleSince(lastActivity);
 
     const arm = () => {
       clearTimeout(timer);
