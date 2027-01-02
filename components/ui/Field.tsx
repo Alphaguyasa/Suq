@@ -1,6 +1,7 @@
 'use client';
 
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
+import { useEffect, useRef } from 'react';
+import type { ChangeEvent, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
 
 /** 56px minimum, because this is a fingertip on a bagging counter. */
 const CONTROL =
@@ -40,14 +41,34 @@ export function Field({
   );
 }
 
+/**
+ * On a slow connection people type before the page's script has arrived. React
+ * starts from the value it was given, and the next keystroke anywhere wiped
+ * what they had typed. So a field that already holds something reports it.
+ */
+function useTypedEarly({ value, onChange }: InputHTMLAttributes<HTMLInputElement>) {
+  const field = useRef<HTMLInputElement>(null);
+  const start = useRef({ value, onChange });
+
+  useEffect(() => {
+    const target = field.current;
+    if (!target?.value || target.value === String(start.current.value ?? '')) return;
+    start.current.onChange?.({ target, currentTarget: target } as ChangeEvent<HTMLInputElement>);
+  }, []);
+
+  return field;
+}
+
 export function TextInput({
   invalid,
   className = '',
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }) {
+  const field = useTypedEarly(props);
   return (
     <input
       {...props}
+      ref={field}
       aria-invalid={invalid || undefined}
       className={`${CONTROL} ${invalid ? 'border-ochre' : ''} ${className}`}
     />
@@ -60,9 +81,11 @@ export function NumberInput({
   className = '',
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }) {
+  const field = useTypedEarly(props);
   return (
     <input
       {...props}
+      ref={field}
       type="text"
       inputMode="decimal"
       autoComplete="off"

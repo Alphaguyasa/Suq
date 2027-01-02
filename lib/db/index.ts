@@ -2,6 +2,7 @@ export * from './schema';
 export * from './write';
 export * from './device';
 export * from './bootstrap';
+export * from './needs-setup';
 export * from './settings';
 export * from './cashiers';
 export * from './reset';

@@ -125,6 +125,8 @@ Today, this week, this month. Gross profit, top products, low stock, and a per-c
 
 A read-only dashboard meant for the owner's phone while the tablet stays on the counter.
 
+Open `/owner` on the phone and sign in with the owner's account. The phone does not have to be set up as a till.
+
 ### 7. Settings — `/settings`
 
 Shop details, receipt footer, device code, printer width, language toggle, and cashier management (add/remove, PINs).

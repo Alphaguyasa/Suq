@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { anyCashiers, db, ensureDevice, ensureSettings, getSettings } from '@/lib/db';
+import { ensureDevice, ensureSettings, needsSetup } from '@/lib/db';
 import { useT } from '@/lib/i18n';
 import { initialiseLock, useIdleLock, useLock } from '@/lib/lock/lock';
 import { requestPersistenceOnFirstRun } from '@/lib/storage/persist';
@@ -40,23 +40,16 @@ export function AppShell({ children }: { children: ReactNode }) {
     void initialiseLock();
   }, []);
 
-  /*
-   * Send a genuinely fresh install to setup: no shop name, no cashier, and
-   * nothing sold. All three, so a device that has been seeded for a demo or
-   * is mid-trading is never interrupted.
-   */
   useEffect(() => {
-    if (pathname === '/setup') return;
-
-    void (async () => {
-      const settings = await getSettings();
-      if (settings.shop_name || settings.shop_name_am) return;
-      if (await anyCashiers()) return;
-      if ((await db.sales.count()) > 0) return;
-      if ((await db.products.count()) > 0) return;
-
-      router.replace('/setup');
-    })();
+    let left = false;
+    void needsSetup(pathname)
+      .then((needed) => {
+        if (needed && !left) router.replace('/setup');
+      })
+      .catch(() => undefined);
+    return () => {
+      left = true;
+    };
   }, [pathname, router]);
 
   // Only arm the idle timer once somebody is actually working.
